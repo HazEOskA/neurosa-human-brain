@@ -1,95 +1,194 @@
-# NEUROSA-HB
+<p align="center">
+  <img src="docs/assets/neurosa.png" width="100%" alt="NeurOSA — Human Brain Runtime. Mózg z błękitnych i bursztynowych włókien." />
+</p>
 
-> Daj agentom mózg, nie tylko okno kontekstu.
+<h1 align="center">Pamięć agentów z historią zmian</h1>
 
-NEUROSA Human Brain Runtime jest niezależną, lokalną i programowalną warstwą poznawczą dla systemów agentowych. Zapewnia trwały, kontrolowany i audytowalny stan poznawczy bez uzależnienia od jednego frameworka agentowego, dostawcy modeli, chmury albo grafowej bazy danych.
+<p align="center">
+  Lokalny silnik pamięci dla agentów AI. Zapisuj fakty, śledź ich rewizje<br />
+  i sprawdzaj źródła odpowiedzi w kolejnych sesjach.
+</p>
 
-## Aktualny zakres
+<p align="center">
+  <strong>TypeScript</strong> &nbsp;·&nbsp; Node.js 24+ &nbsp;·&nbsp; SQLite FTS5 &nbsp;·&nbsp; HTTP &nbsp;·&nbsp; MCP &nbsp;·&nbsp; <a href="LICENSE">MIT</a>
+</p>
 
-Zaimplementowany przepływ:
+<p align="center">
+  <a href="#start">Szybki start</a> &nbsp; / &nbsp;
+  <a href="#recall">Odczyt pamięci</a> &nbsp; / &nbsp;
+  <a href="#connect">Podłącz agenta</a> &nbsp; / &nbsp;
+  <a href="#runtime">Runtime</a> &nbsp; / &nbsp;
+  <a href="#docs">Dokumentacja</a>
+</p>
 
-`.nsa → lexer → parser → AST → analiza semantyczna → kontrola typów → IR 0.1 → runtime → aktywacja → SQLite → hash-chain ledger`
+---
 
-Runtime obsługuje neurony, rzeczywiste synapsy pobudzające i hamujące, ograniczoną propagację impulsów, pełny ślad aktywacji, trwały stan oraz odtworzenie po restarcie.
+Wczoraj jeden agent zapisał decyzję projektową. Dzisiaj drugi ma ją wyjaśnić. **Skąd wiadomo, na której wersji dokumentu oparł odpowiedź?**
 
-Checkpoint A dodaje natywne środowisko pamięci: foldery, dokumenty Markdown, frontmatter, tagi, nagłówki, wikilinki, backlinki, przypięcia, ulubione, kosz, niezmienne rewizje i lokalne wyszukiwanie SQLite FTS5. Dokumenty są własnością NEUROSA-HB i nie wymagają Obsidiana.
+NeurOSA przechowuje dokumenty i ich rewizje w SQLite. Wraz z kontekstem agent otrzymuje identyfikator dokumentu, numer rewizji i skrót treści. Dzięki temu możesz wrócić do źródła nawet po zmianie dokumentu.
 
-Checkpoint B dodaje jednorazowy, tylko do odczytu importer Obsidiana. Kopiuje notatki i bezpieczne załączniki do natywnego workspace, tworzy neurony oraz rzeczywiste synapsy z wikilinków, zapisuje raport i zdarzenia ledgeru. Po imporcie źródłowy Vault nie jest potrzebny.
+<a id="start"></a>
 
-## Wspólny mózg: Connect i Ingest
+## Szybki start
 
-Connect dodaje trwałe sesje agentów, core context + retrieval oraz atomowy zapis wyników do istniejących dokumentów i ledgeru. Ingest obsługuje Drive, pliki PDF/DOCX/tekstowe i eksporty rozmów. Adapter HTTP i MCP korzystają z tego samego Brain API.
-
-CI, uruchomienie kontenera i test pamięci po odtworzeniu: [przygotowanie wdrożenia](docs/NEUROSA_DEPLOYMENT.md).
-
-Konfiguracja, przykłady, konflikty i rzeczywiste ograniczenia: [NeurOSA Connect](docs/NEUROSA_CONNECT.md). Living Brain z Checkpointu D nadal wymaga odzyskania poprawnej paczki źródłowej; nie jest częścią zweryfikowanego builda UI.
-
-## Wymagania
-
-- Node.js 24 lub nowszy,
-- pnpm 11.7.0.
-
-## Instalacja
+W katalogu głównym repozytorium uruchom poniższe polecenia. Potrzebujesz **Node.js 24+** i **pnpm** w wersji wskazanej w [package.json](package.json). Pierwszy przykład działa lokalnie bez klucza API, modelu i konta w chmurze.
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
+pnpm check
+pnpm smoke
 ```
 
-## Polski interfejs CLI
+Test kompiluje [przykładowy mózg](examples/minimal-brain/brain.nsa), uruchamia aktywację i sprawdza stan po ponownym otwarciu bazy. Końcowe linie poprawnego przebiegu wyglądają tak:
 
 ```text
-Użycie:
-  neurosa <polecenie> <plik.nsa> [opcje]
-  neurosa importuj obsidian <ścieżka-vault> [opcje]
-
-Polecenia:
-  parsuj
-  sprawdz
-  kompiluj
-  zbadaj
-  formatuj
-  uruchom
-  importuj
+Mózg: OsaBrain
+Aktywacja: checkpoint-4-smoke
+Dostarczone impulsy: 2
+Restart i weryfikacja ledgeru: POPRAWNE
 ```
 
-Techniczne aliasy `parse`, `check`, `compile`, `inspect`, `format`, `run`, `import` pozostają dostępne dla kompatybilności. Komunikaty operatora pozostają po polsku.
-
-### Jednorazowy import danych z Obsidiana
+**Sprawdź odczyt pamięci między sesjami** i zobacz, jak system reaguje na dokument usunięty z wyszukiwania.
 
 ```bash
-node --import tsx packages/neurosa-cli/src/cli.ts importuj obsidian ./MojVault \
-  --stan .neurosa/brain.db \
-  --workspace .neurosa/workspace \
-  --brain MojMozg
+pnpm exec vitest run tests/integration/natural-memory-recall.test.ts
 ```
 
-Importer nie modyfikuje Vaultu. Szczegóły kontraktu i zabezpieczeń opisuje [dokument importu](docs/NEUROSA_HB_OBSIDIAN_IMPORT.md).
+<a id="recall"></a>
 
-### Uruchomienie aktywacji
+## Od pytania do źródła
+
+| Chcę sprawdzić                     | Jak to zrobić                                                                           |
+| ---------------------------------- | --------------------------------------------------------------------------------------- |
+| Które dokumenty pasują do pytania? | Wyślij `query` do Brain API z `includeCore: false`.                                     |
+| Co dostanie agent?                 | Ustaw `includeCore: true`, aby uzyskać tekst kontekstu i referencje do źródeł.          |
+| Co zawierała poprzednia wersja?    | Wskaż `sourceRevision` z polami `documentId` i `revision` przy włączonym `includeCore`. |
+
+[Przykłady wyszukiwania](tests/integration/natural-memory-recall.test.ts) · [Odtwarzanie rewizji](tests/integration/recall-revision-replay.test.ts)
+
+> [!IMPORTANT]
+> `sourceCurrent` opisuje aktualność rewizji dokumentu. Starszy szkic może nadal pojawić się w wynikach po wykluczeniu klienta. Tryby `HISTORY`, `CURRENT` i `ACTIONABLE` są częścią osobnej wersji rozwojowej. Gałąź `main` nie wymusza tych ograniczeń.
+
+<a id="connect"></a>
+
+## Podłącz agenta
+
+Jeden proces Brain API może obsługiwać wielu klientów. Każdy klient dostaje własny token i identyfikator agenta. SDK, HTTP i narzędzia MCP korzystają z tej samej pamięci.
+
+### 1. Uruchom Brain API
+
+Poniższy przykład dla Bash tworzy tymczasową bazę demonstracyjną oraz losowy token do odczytu. Do pracy z istniejącymi danymi najpierw przeczytaj [instrukcję wdrożenia](docs/NEUROSA_DEPLOYMENT.md).
+
+```bash
+export NEUROSA_API_TOKEN="$(node -p 'crypto.randomUUID()')"
+export NEUROSA_API_SCOPES="brain:read,memory:read"
+export NEUROSA_DATABASE_PATH="$(mktemp -d)/demo.db"
+pnpm brain:api
+```
+
+### 2. Wybierz kontekst
+
+W aplikacji korzystającej z [NeurOSA Connect](docs/NEUROSA_CONNECT.md) przekaż klientowi adres serwera i ten sam token przez środowisko procesu. Poniższy przykład zakłada domyślny port i przykładowy mózg `OsaBrain`.
+
+```ts
+import { NeurosaConnect } from "@neurosa/connect";
+
+const client = new NeurosaConnect({
+  baseUrl: "http://127.0.0.1:8644",
+  token: process.env.NEUROSA_API_TOKEN!,
+  brainId: "OsaBrain",
+  provider: "osa",
+});
+
+const context = await client.recall("follow-up", 12_000);
+console.log(context.references);
+```
+
+Na pustej bazie oczekiwany wynik to `[]`. Przykład zapisu i odczytu w kolejnej sesji znajdziesz w [testach Connect](tests/connect/shared-brain.test.ts).
+
+<details>
+<summary><strong>HTTP i MCP</strong> · ten sam kontrakt bez SDK</summary>
+
+Wyślij żądanie `POST /api/v1/brain/recall` z nagłówkami `Authorization: Bearer <token>`, `Content-Type: application/json` oraz `x-neurosa-brain-id: OsaBrain`.
+
+```json
+{
+  "query": "follow-up",
+  "includeCore": true,
+  "limit": 5
+}
+```
+
+W MCP wywołaj `neurosa_recall` z polem `query` i opcjonalnym `maxChars`. [Konfiguracja klienta stdio i sesji](docs/NEUROSA_CONNECT.md).
+
+</details>
+
+<a id="runtime"></a>
+
+## Jak działa runtime
+
+[Program `.nsa`](examples/minimal-brain/brain.nsa) definiuje regiony, neurony i synapsy. Kompilator sprawdza typy i buduje reprezentację pośrednią. Runtime propaguje impulsy wzdłuż zdefiniowanych połączeń pobudzających i hamujących. Limity czasu, zdarzeń i skoków ograniczają pojedynczą aktywację.
+
+| Warstwa                                                        | Co można sprawdzić w kodzie                                        |
+| -------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [Kompilator](packages/neurosa-compiler/src/index.ts)           | Przejście od źródła do IR.                                         |
+| [Aktywacja](packages/neurosa-activation/src/index.ts)          | Progi neuronów, przepływ impulsów i warunki zatrzymania.           |
+| [Pamięć](packages/neurosa-workspace/src/knowledge.ts)          | Zapis, sesje, rewizje i wybór kontekstu.                           |
+| [SQLite](packages/neurosa-storage/src/index.ts)                | Transakcje, migracje, wyszukiwanie pełnotekstowe i trwałość stanu. |
+| [Dziennik zdarzeń](packages/neurosa-event-ledger/src/index.ts) | Weryfikacja kolejności zdarzeń i łańcucha skrótów SHA-256.         |
+
+<details>
+<summary><strong>CLI</strong> · uruchom aktywację i zachowaj stan</summary>
 
 ```bash
 node --import tsx packages/neurosa-cli/src/cli.ts uruchom \
   examples/minimal-brain/brain.nsa \
-  --stan .neurosa/brain.db \
+  --stan .neurosa/demo.db \
   --neuron BrainArchitecture \
-  --sila 1 \
-  --maks-skoki 8 \
-  --limit-zdarzen 500 \
-  --limit-czasu-ms 5000 \
+  --sila 1 --maks-skoki 8 \
+  --limit-zdarzen 500 --limit-czasu-ms 5000 \
   --deterministycznie
 ```
 
-Opcja `--json` zwraca stabilny wynik maszynowy. Polecenie `formatuj` przyjmuje `--zapisz`; techniczny alias `--write` pozostaje kompatybilny.
+Dodaj `--json`, aby przetworzyć wynik w skrypcie. CLI obsługuje `parsuj`, `sprawdz`, `kompiluj`, `zbadaj`, `formatuj`, `uruchom` i `importuj`, a także angielskie aliasy. [Implementacja CLI](packages/neurosa-cli/src/cli.ts).
 
-## Zabezpieczenia wykonania
+</details>
 
-Każda aktywacja posiada limit skoków, minimalną siłę impulsu, limit zdarzeń, limit czasu, wykrywanie cykli i możliwość anulowania. Impulsy przechodzą wyłącznie przez synapsy zapisane w skompilowanym IR.
+<details>
+<summary><strong>Import</strong> · Obsidian, dokumenty i rozmowy</summary>
 
-Ledger jest uporządkowany, tylko do dopisywania, połączony skrótami SHA-256 i przechowywany razem ze stanem runtime’u w SQLite. Metoda `verifyLedger()` wykrywa zmianę payloadu, usunięcie lub przestawienie zdarzenia oraz nieprawidłowe `previousHash` i `eventHash`.
+```bash
+node --import tsx packages/neurosa-cli/src/cli.ts importuj obsidian ./MojVault \
+  --stan .neurosa/import.db \
+  --workspace .neurosa/workspace \
+  --brain MojMozg
+```
 
-Storage jest ukryty za interfejsami repozytoriów i korzysta ze stabilnego `better-sqlite3`, WAL, foreign keys oraz jawnych migracji. Migracja schema v1 → v2 zachowuje dotychczasowy stan runtime’u i ledger.
+Importer czyta źródłowy Vault, kopiuje notatki i obsługiwane załączniki oraz odwzorowuje wikilinki. Po imporcie NeurOSA korzysta z lokalnej kopii. Natywny workspace obsługuje Markdown, frontmatter, tagi, linki zwrotne i rewizje. Ingest obsługuje również Google Drive, PDF, DOCX, tekst i eksporty rozmów.
 
-## Walidacja
+[Import Obsidiana](docs/NEUROSA_HB_OBSIDIAN_IMPORT.md) · [Connect i Ingest](docs/NEUROSA_CONNECT.md)
+
+</details>
+
+## Granice działania
+
+- **Autoryzacja.** `projectId` służy do wyboru danych. Nie zapewnia izolacji dostępu między klientami. Przed wysyłką lub innym skutkiem zewnętrznym wykonawca musi ponownie sprawdzić aktualną decyzję i uprawnienia.
+- **Migracje.** Przed otwarciem istniejącej bazy wykonaj spójną kopię uwzględniającą WAL.
+- **Integralność.** Dziennik umożliwia wykrywanie niespójności łańcucha. Potwierdzenie dostarczenia wiadomości wymaga osobnego dowodu od wykonawcy.
+- **Stan projektu.** Repozytorium powstało jako rekonstrukcja wcześniejszego środowiska. Pełny interfejs Living Brain z Checkpointu D pozostaje poza zakresem zweryfikowanego buildu UI.
+
+<a id="docs"></a>
+
+## Dokumentacja i rozwój
+
+| Cel                    | Zacznij tutaj                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Podłączenie klienta    | [Brain API](docs/NEUROSA_HB_BRAIN_API.md) · [SDK i MCP](docs/NEUROSA_CONNECT.md)                                   |
+| Historia dokumentów    | [Testy rewizji](tests/integration/recall-revision-replay.test.ts)                                                  |
+| Uruchomienie kontenera | [Wdrożenie i odtwarzanie stanu](docs/NEUROSA_DEPLOYMENT.md)                                                        |
+| Praca nad silnikiem    | [Decyzje architektoniczne](docs/NEUROSA_HB_ARCHITECTURE_LOCK.md) · [Workflow CI](.github/workflows/neurosa-ci.yml) |
+
+Przed zgłoszeniem zmian uruchom lokalne kontrole:
 
 ```bash
 pnpm format:check
@@ -100,10 +199,12 @@ pnpm check
 pnpm compile
 pnpm build
 pnpm smoke
+pnpm smoke:deployment
 ```
 
-## Recovery build
+---
 
-Repozytorium jest funkcjonalną rekonstrukcją po utracie wcześniejszego, niewypchniętego workspace scratch. Nie deklaruje odzyskania dawnych obiektów Git ani identycznych źródeł.
-
-Pełne zamknięte decyzje techniczne znajdują się w [Architecture Lock](docs/NEUROSA_HB_ARCHITECTURE_LOCK.md).
+<p align="center">
+  <strong>NeurOSA Human Brain Runtime</strong><br />
+  <a href="LICENSE">MIT</a> &nbsp;·&nbsp; Bartosz Osiński / OsaTechGPT &nbsp;·&nbsp; <a href="#start">Wróć do startu ↑</a>
+</p>
