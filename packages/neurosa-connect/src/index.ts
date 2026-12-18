@@ -49,6 +49,17 @@ export interface ConnectOptions {
   readonly fetch?: typeof globalThis.fetch;
   readonly timeoutMs?: number;
 }
+export const projectStateSchema = z.object({
+  halted: z.boolean(),
+  epoch: z.number().int().nonnegative(),
+  eventId: z.string().min(1).nullable(),
+});
+export type ProjectState = z.infer<typeof projectStateSchema>;
+export const projectKey = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine((v) => v.trim() === v && !["*", ".", ".."].includes(v));
 export class NeurosaConnect {
   private readonly fetcher: typeof globalThis.fetch;
   private readonly url: string;
@@ -64,7 +75,12 @@ export class NeurosaConnect {
     this.url = options.baseUrl.replace(/\/+$/u, "");
     this.fetcher = options.fetch ?? globalThis.fetch;
   }
-  async request(path: string, method = "GET", body?: unknown): Promise<unknown> {
+  async request(
+    path: string,
+    method = "GET",
+    body?: unknown,
+    idempotencyKey?: string,
+  ): Promise<unknown> {
     const response = await this.fetcher(`${this.url}/api/v1/${path}`, {
       method,
       redirect: "error",
@@ -72,6 +88,14 @@ export class NeurosaConnect {
         authorization: `Bearer ${this.options.token}`,
         "content-type": "application/json",
         "x-neurosa-brain-id": this.options.brainId,
+        ...(idempotencyKey === undefined
+          ? {}
+          : {
+              "idempotency-key": z
+                .string()
+                .regex(/^[!-~]{1,200}$/)
+                .parse(idempotencyKey),
+            }),
       },
       signal: AbortSignal.timeout(this.options.timeoutMs ?? 15000),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -85,6 +109,27 @@ export class NeurosaConnect {
     }
     if (response.status === 204) return null;
     return response.json() as Promise<unknown>;
+  }
+  private async control(
+    projectId: string,
+    operation: "state" | "stop" | "resume",
+    body?: object,
+    key?: string,
+  ): Promise<ProjectState> {
+    const path = "projects/" + encodeURIComponent(projectKey.parse(projectId)) + "/" + operation;
+    return projectStateSchema.parse(
+      await this.request(path, operation === "state" ? "GET" : "POST", body, key),
+    );
+  }
+  projectState(projectId: string) {
+    return this.control(projectId, "state");
+  }
+  // Operator-only. Never register these two methods as model tools.
+  stopProject(projectId: string, reason: string, idempotencyKey: string) {
+    return this.control(projectId, "stop", { reason }, idempotencyKey);
+  }
+  resumeProject(projectId: string, epoch: number, reason: string, idempotencyKey: string) {
+    return this.control(projectId, "resume", { reason, epoch }, idempotencyKey);
   }
   async status(): Promise<void> {
     const result = z

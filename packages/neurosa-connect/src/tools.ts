@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { scopes, type RecallOptions, type MemoryWrite } from "@neurosa/document-domain";
-import type { NeurosaConnect } from "./index";
+import { projectKey, type NeurosaConnect } from "./index";
 
 const nonempty = z.string().trim().min(1).max(500);
 const fields = {
@@ -40,6 +40,7 @@ function policy(
   return options;
 }
 export const CONNECT_TOOL_SCHEMAS = {
+  neurosa_project_state: z.object({ projectId: projectKey }).strict(),
   neurosa_start_session: z.object({
     ...fields,
     sessionId: nonempty,
@@ -69,6 +70,7 @@ export const CONNECT_TOOL_SCHEMAS = {
   }),
 } as const;
 const descriptions: Record<keyof typeof CONNECT_TOOL_SCHEMAS, string> = {
+  neurosa_project_state: "Sprawdź blokadę projektu. Odczyt stanu nie udziela zgody na zapis.",
   neurosa_start_session:
     "Rozpocznij sesję przed pracą: pobierz aktualny stan, core context i relewantną pamięć NeurOSA.",
   neurosa_recall:
@@ -91,6 +93,8 @@ export async function executeConnectTool(
   args: unknown,
 ): Promise<unknown> {
   switch (name) {
+    case "neurosa_project_state":
+      return client.projectState(CONNECT_TOOL_SCHEMAS.neurosa_project_state.parse(args).projectId);
     case "neurosa_start_session": {
       const value = CONNECT_TOOL_SCHEMAS.neurosa_start_session.parse(args);
       const session = await client.startSession(

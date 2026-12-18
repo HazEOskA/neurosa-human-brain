@@ -166,3 +166,25 @@ Testy obejmują prawdziwe lokalne HTTP, SQLite/restart, równoczesne zapisy, rol
 Migracja 1/2 → 3 zachowuje istniejące dane. Przed wdrożeniem zachowaj spójny backup SQLite z uwzględnieniem WAL. Rollback kodu: git revert; starszy runtime odmawia otwarcia schema v3, dlatego rollback danych wymaga backupu sprzed migracji. Nie cofaj numeru schema ręcznie.
 
 Dokumentacja transportów: [Drive files.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list), [Drive files.export](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/export), [MCP tools 2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18/server/tools).
+
+## N5 • kontrakt operacji projektu
+
+Ścieżki HTTP mają prefiks `/api/v1`. SDK sprawdza identyfikator mózgu. Agent używa osobnego tokenu z przypisaniem do projektu. Operator otrzymuje osobne poświadczenie.
+
+| MCP stdio                | NeurosaConnect | HTTP                                               |
+| ------------------------ | -------------- | -------------------------------------------------- |
+| neurosa_start_session    | startSession   | GET brain/status, POST sessions, POST brain/recall |
+| neurosa_recall           | recall         | POST brain/recall                                  |
+| neurosa_remember         | remember       | POST brain/remember                                |
+| neurosa_complete_session | complete       | POST sessions/{sessionId}/complete                 |
+| neurosa_project_state    | projectState   | GET projects/{projectId}/state                     |
+| Brak narzędzia agenta    | stopProject    | POST projects/{projectId}/stop                     |
+| Brak narzędzia agenta    | resumeProject  | POST projects/{projectId}/resume                   |
+
+Pobierz schematy przez `tools/list`. Dla `neurosa_project_state` przekaż `{"projectId":"demo-a"}`. Wynik zawiera `halted`, `epoch`, `eventId`. Odczyt stanu nie gwarantuje późniejszego zapisu. Brak odpowiedzi oznacza stan nieznany. Dla zapytań z projektem podaj jawny tryb odczytu. Do planowania akcji wybierz ACTIONABLE i scope. Historia może zawierać nieaktualne decyzje.
+
+Błędy HTTP trafiają do SDK jako BrainConnectionError.status, do MCP jako isError i structuredContent.httpStatus. 403 oznacza odmowę dostępu, 409 konflikt, 423 zatrzymany zapis. Nie zakładaj statusu HTTP dla lokalnej walidacji lub awarii transportu. Sprawdź również isError w odpowiedzi MCP.
+
+Operator wywołuje `stopProject(projectId, reason, key)` i po potwierdzeniu człowieka `resumeProject(projectId, epoch, reason, newKey)`. Każde nowe polecenie wymaga osobnego klucza. Przy utracie odpowiedzi ponów identyczne polecenie z tym samym kluczem. Używaj UUID. Ponowienie zwraca bieżący stan. Sprawdź go przed wznowieniem. Wymagane są jawne human:stop lub human:resume oraz uprawnienie do zapisu w projekcie. Nie przekazuj tych uprawnień modelowi.
+
+Test kontraktu obejmuje prawdziwy serwer HTTP i SQLite, odmowy i powtórzenie zapisu pomiędzy SDK i MCP. Uruchom `pnpm exec vitest run tests/project-isolation/n2.test.ts tests/connect/mcp.test.ts tests/fact-lifecycle/connect.test.ts`.

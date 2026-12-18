@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { connectTools, executeConnectTool } from "@neurosa/connect/tools";
-import type { NeurosaConnect } from "@neurosa/connect";
+import { BrainConnectionError, type NeurosaConnect } from "@neurosa/connect";
 
 const messageSchema = z.object({
   jsonrpc: z.literal("2.0"),
@@ -63,8 +63,17 @@ export function createMcpHandler(client: NeurosaConnect) {
       } catch (error) {
         return reply({
           isError: true,
+          ...(error instanceof BrainConnectionError
+            ? { structuredContent: { httpStatus: error.status } }
+            : {}),
           content: [
-            { type: "text", text: error instanceof Error ? error.message : "Błąd NeurOSA" },
+            {
+              type: "text",
+              text:
+                error instanceof BrainConnectionError
+                  ? "Brain API HTTP " + error.status
+                  : "Nieprawidłowe wywołanie lub niedostępne API",
+            },
           ],
         });
       }

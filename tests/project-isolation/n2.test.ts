@@ -65,6 +65,7 @@ async function open(path = ":memory:") {
     req("brain/remember", { projectId, title: "Item", content: "Synthetic" }, agent);
   return {
     db,
+    url,
     k,
     agent,
     legacy,
@@ -212,3 +213,86 @@ test("persistent halt on SQLite reopen", () =>
       await b.close();
     }
   }));
+
+test("N5 HTTP, SDK and MCP share project state and operator boundaries", async () => {
+  const { NeurosaConnect } = await import("@neurosa/connect");
+  const { createMcpHandler } = await import("../../apps/neurosa-connect/src/mcp");
+  await run(async (l) => {
+    const client = (token: string) =>
+      new NeurosaConnect({ baseUrl: l.url, brainId: "Control", provider: "osa", token });
+    const human = client(l.user),
+      bot = client(l.agent);
+    const handle = createMcpHandler(bot);
+    const rpc = async (method: string, params = {}) =>
+      (
+        (await handle({ method, params, id: 1, jsonrpc: "2.0" })) as {
+          result: { content: { text: string }[]; tools: { name: string }[] };
+        }
+      ).result;
+    await rpc("initialize");
+    const tools = (await rpc("tools/list")).tools.map((t) => t.name);
+    expect(tools.sort()).toEqual([
+      "neurosa_complete_session",
+      "neurosa_project_state",
+      "neurosa_recall",
+      "neurosa_remember",
+      "neurosa_start_session",
+    ]);
+    const state = (projectId: string) =>
+      rpc("tools/call", { name: "neurosa_project_state", arguments: { projectId } });
+    expect(await state("C")).toMatchObject({
+      isError: true,
+      structuredContent: { httpStatus: 403 },
+    });
+    expect(
+      await rpc("tools/call", { name: "neurosa_resume", arguments: { projectId: "A" } }),
+    ).toMatchObject({ isError: true });
+    await expect(bot.stopProject("A", "agent", randomUUID())).rejects.toMatchObject({
+      status: 403,
+    });
+    const key = randomUUID();
+    const sessionId = randomUUID();
+    await bot.startSession("A", "N5", sessionId, 2048, { mode: "HISTORY" });
+    const item = {
+      sessionId,
+      projectId: "A",
+      title: "N5",
+      content: "shared",
+      kind: "decision" as const,
+      idempotencyKey: randomUUID(),
+    };
+    const stopped = await human.stopProject("A", "operator", key);
+    expect(stopped).toMatchObject({ epoch: 1, halted: true });
+    expect(await human.stopProject("A", "operator", key)).toEqual(stopped);
+    expect((await l.req("projects/A/state")).data).toEqual(stopped);
+    expect(JSON.parse((await state("A")).content[0]!.text)).toEqual(stopped);
+    expect((await l.write()).status).toBe(423);
+    await expect(bot.remember(item)).rejects.toMatchObject({ status: 423 });
+    expect(await rpc("tools/call", { name: "neurosa_remember", arguments: item })).toMatchObject({
+      isError: true,
+      structuredContent: { httpStatus: 423 },
+    });
+    expect(await bot.projectState("B")).toMatchObject({ halted: false });
+    await expect(bot.resumeProject("A", 1, "agent", randomUUID())).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(human.resumeProject("A", 2, "old", randomUUID())).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(await human.resumeProject("A", 1, "confirm", randomUUID())).toMatchObject({
+      epoch: 2,
+      halted: false,
+    });
+    const saved = await bot.remember(item);
+    const replay = await rpc("tools/call", { name: "neurosa_remember", arguments: item });
+    expect(saved).toMatchObject({ deduplicated: false });
+    expect(JSON.parse(replay.content[0]!.text)).toEqual({
+      ...(saved as object),
+      deduplicated: true,
+    });
+    expect(await human.stopProject("A", "operator", key)).toMatchObject({
+      epoch: 2,
+      halted: false,
+    });
+  });
+});
