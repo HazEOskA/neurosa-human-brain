@@ -149,7 +149,7 @@ describe("natywny workspace dokumentów", () => {
     }
   });
 
-  it("migruje schema v1 do v2 bez utraty mózgu i ledgeru", async () => {
+  it("migruje schema v1 do v4 bez utraty mózgu i ledgeru", async () => {
     const directory = await mkdtemp(join(tmpdir(), "neurosa-migration-"));
     const path = join(directory, "brain.db");
     try {
@@ -199,7 +199,7 @@ describe("natywny workspace dokumentów", () => {
 
       const migrated = new SqliteRuntimeRepository(path);
       migrated.initialize();
-      expect(migrated.getSchemaVersion()).toBe(3);
+      expect(migrated.getSchemaVersion()).toBe(4);
       expect(migrated.loadBrain(ir.brainId)?.sourceHash).toBe(ir.sourceHash);
       expect(migrated.listEvents()).toEqual([event]);
       expect(migrated.verifyLedger()).toEqual({ valid: true, errors: [] });

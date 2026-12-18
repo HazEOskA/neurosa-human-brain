@@ -29,6 +29,7 @@ async function fixture(path = ":memory:") {
       {
         token: TOKEN,
         agentId: "replay-auditor",
+        projectAccess: "legacy-all" as const,
         scopes: ["brain:read", "brain:activate", "memory:read", "memory:write", "events:read"],
       },
     ],

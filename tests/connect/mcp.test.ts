@@ -15,7 +15,9 @@ it("rzeczywisty proces stdio MCP wykonuje sesję przez HTTP i zostawia ledger", 
   );
   const token = "mcp-test-token-1234567890123456789";
   const api = new BrainApiServer(runtime, repository, {
-    credentials: [{ token, agentId: "mcp-agent", scopes: ["admin"] }],
+    credentials: [
+      { token, agentId: "mcp-agent", projectAccess: "legacy-all" as const, scopes: ["admin"] },
+    ],
   });
   const { url } = await api.start();
   const child = spawn(

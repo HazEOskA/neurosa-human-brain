@@ -24,11 +24,13 @@ async function openBrain(path: string) {
       {
         agentId: "importer",
         token: writerToken,
+        projectAccess: "legacy-all" as const,
         scopes: ["brain:read", "memory:write", "memory:read", "events:read"],
       },
       {
         agentId: "reader",
         token: readerToken,
+        projectAccess: "legacy-all" as const,
         scopes: ["brain:read", "memory:read"],
       },
     ],

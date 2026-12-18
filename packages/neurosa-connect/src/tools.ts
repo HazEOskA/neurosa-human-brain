@@ -1,16 +1,55 @@
 import { z } from "zod";
-import type { MemoryWrite } from "@neurosa/document-domain";
+import { scopes, type RecallOptions, type MemoryWrite } from "@neurosa/document-domain";
 import type { NeurosaConnect } from "./index";
 
 const nonempty = z.string().trim().min(1).max(500);
+const fields = {
+  mode: z.enum(["HISTORY", "CURRENT", "ACTIONABLE"]).optional(),
+  scope: z.enum(scopes).optional(),
+  subjectId: nonempty.optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  sourceRevision: z
+    .object({ documentId: nonempty, revision: z.number().int().positive() })
+    .strict()
+    .optional(),
+};
+function policy(
+  value:
+    | z.infer<typeof CONNECT_TOOL_SCHEMAS.neurosa_start_session>
+    | z.infer<typeof CONNECT_TOOL_SCHEMAS.neurosa_recall>,
+) {
+  const { mode, scope, subjectId, limit, sourceRevision } = value;
+  if (!mode) {
+    if (scope || subjectId || limit || sourceRevision) throw new Error("Missing recall mode");
+    return undefined;
+  }
+  if (
+    !value.projectId ||
+    (mode === "ACTIONABLE" && !scope) ||
+    (sourceRevision && mode !== "HISTORY")
+  )
+    throw new Error("Invalid recall options");
+  const options: RecallOptions = {
+    mode,
+    projectId: value.projectId,
+    ...(scope ? { scope } : {}),
+    ...(subjectId ? { subjectId } : {}),
+    ...(limit ? { limit } : {}),
+    ...(sourceRevision ? { sourceRevision } : {}),
+  };
+  return options;
+}
 export const CONNECT_TOOL_SCHEMAS = {
   neurosa_start_session: z.object({
+    ...fields,
     sessionId: nonempty,
     projectId: nonempty,
     query: nonempty,
     maxChars: z.number().int().min(512).max(64000).default(12000),
   }),
   neurosa_recall: z.object({
+    ...fields,
+    projectId: nonempty.optional(),
     query: nonempty,
     maxChars: z.number().int().min(512).max(64000).default(12000),
   }),
@@ -32,7 +71,8 @@ export const CONNECT_TOOL_SCHEMAS = {
 const descriptions: Record<keyof typeof CONNECT_TOOL_SCHEMAS, string> = {
   neurosa_start_session:
     "Rozpocznij sesję przed pracą: pobierz aktualny stan, core context i relewantną pamięć NeurOSA.",
-  neurosa_recall: "Pobierz aktualny, ograniczony kontekst ze wspólnego mózgu.",
+  neurosa_recall:
+    "Do planowania użyj ACTIONABLE z projectId i scope. CURRENT i HISTORY oraz brak trybu służą wyłącznie do odczytu.",
   neurosa_remember:
     "Zapisz fakt, decyzję, stan projektu lub wydarzenie z identyfikatorem sesji i idempotencją.",
   neurosa_complete_session:
@@ -58,12 +98,14 @@ export async function executeConnectTool(
         value.query,
         value.sessionId,
         value.maxChars,
+        policy(value),
       );
       return { session: session.session, context: session.context };
     }
     case "neurosa_recall": {
       const value = CONNECT_TOOL_SCHEMAS.neurosa_recall.parse(args);
-      return client.recall(value.query, value.maxChars);
+      if (value.projectId && !value.mode) throw new Error("Missing recall mode");
+      return client.recall(value.query, value.maxChars, policy(value));
     }
     case "neurosa_remember": {
       const value = CONNECT_TOOL_SCHEMAS.neurosa_remember.parse(args);

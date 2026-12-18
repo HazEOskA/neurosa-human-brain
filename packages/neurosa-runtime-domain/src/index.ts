@@ -115,7 +115,22 @@ export interface ActivationResult {
   readonly replayContext?: ActivationReplayContext;
 }
 
+export const LIFECYCLE_EVENTS = [
+  "SUBJECT_REGISTERED",
+  "SUBJECT_ALIAS_LINKED",
+  "FACT_REGISTERED",
+  "FACT_OPENED",
+  "FACT_CLOSED",
+  "FACT_EXCLUDED",
+  "FACT_SUPERSEDED",
+  "FACT_REOPENED",
+  "SUBJECT_EXCLUDED",
+  "SUBJECT_EXCLUSION_REVOKED",
+] as const;
 export const BRAIN_EVENT_TYPES = [
+  ...LIFECYCLE_EVENTS,
+  "HUMAN_STOP",
+  "HUMAN_RESUME",
   "SESSION_STARTED",
   "SESSION_COMPLETED",
   "MEMORY_WRITTEN",

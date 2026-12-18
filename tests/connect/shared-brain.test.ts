@@ -23,9 +23,15 @@ async function fixture(path = ":memory:") {
       ...CONNECT_PROVIDERS.map((provider) => ({
         agentId: provider,
         token: token(provider),
+        projectAccess: "legacy-all" as const,
         scopes: ["brain:read", "memory:read", "memory:write", "events:read"] as const,
       })),
-      { agentId: "reader", token: token("reader"), scopes: ["brain:read", "memory:read"] },
+      {
+        agentId: "reader",
+        token: token("reader"),
+        projectAccess: "legacy-all" as const,
+        scopes: ["brain:read", "memory:read"],
+      },
     ],
     rateLimitPerMinute: 10000,
   });

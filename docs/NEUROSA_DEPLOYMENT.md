@@ -10,6 +10,8 @@ Dowody zawierają SHA commita, SHA drzewa, logi bramek i identyfikator zbudowane
 
 `pnpm smoke:deployment` testuje prawdziwy proces. `pnpm smoke:deployment docker neurosa:ci` wymaga Dockera i zbudowanego obrazu. Oba testy zapisują sesję, odtwarzają proces/kontener po normalnym zakończeniu i po SIGKILL, sprawdzają recall, zachowanie wcześniejszych zdarzeń, ledger, idempotencję, 401 bez tokenu i 409 dla innego brainId. Test kontenera usuwa poprzedni kontener i tworzy nowy na tym samym nazwanym wolumenie.
 
+W D1-B sam token nie przyznaje uprawnień. Przed zmianą konfiguracji sprawdź [instrukcję D1-B](PROJECT_AUTHORIZATION_D1B.md). Test odtworzenia procesu używa jawnego trybu zgodności.
+
 ## Kontrakt nasłuchu
 
 | Zmienna                    | Domyślnie poza obrazem | Znaczenie                                                  |
@@ -32,13 +34,15 @@ Poniższe polecenia tworzą wyłącznie lokalny kontener i nazwany wolumen. Toke
 docker build --tag neurosa:local .
 : "${NEUROSA_API_TOKEN:?Ustaw token o długości co najmniej 24 znaków}"
 export NEUROSA_API_TOKEN
+export NEUROSA_API_SCOPES='brain:read,memory:read,memory:write'
+export NEUROSA_PROJECT_ACCESS='[{"projectId":"projekt-osa","read":true,"write":true}]'
 docker volume create neurosa-data
 docker run --detach --name neurosa-brain \
   --read-only --cap-drop=ALL --security-opt=no-new-privileges \
   --tmpfs /tmp:rw,nosuid,noexec,size=16m \
   --publish 127.0.0.1:8644:8080 \
   --mount type=volume,source=neurosa-data,target=/data \
-  --env NEUROSA_API_TOKEN neurosa:local
+  --env NEUROSA_API_TOKEN --env NEUROSA_API_SCOPES --env NEUROSA_PROJECT_ACCESS neurosa:local
 curl --fail http://127.0.0.1:8644/health
 ```
 

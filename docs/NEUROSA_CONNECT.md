@@ -17,17 +17,19 @@ Dotychczasowe `pnpm brain:api` i pojedynczy `NEUROSA_API_TOKEN` pozostają obsł
   {
     "agentId": "chatgpt",
     "token": "WSTAW_ODDZIELNY_LOSOWY_TOKEN_MINIMUM_24_ZNAKI",
-    "scopes": ["brain:read", "memory:read", "memory:write", "events:read"]
+    "scopes": ["brain:read", "memory:read", "memory:write"],
+    "projectAccess": [{ "projectId": "projekt-osa", "read": true, "write": true }]
   },
   {
     "agentId": "claude",
     "token": "WSTAW_INNY_LOSOWY_TOKEN_MINIMUM_24_ZNAKI",
-    "scopes": ["brain:read", "memory:read", "memory:write", "events:read"]
+    "scopes": ["brain:read", "memory:read", "memory:write"],
+    "projectAccess": [{ "projectId": "projekt-osa", "read": true, "write": true }]
   }
 ]
 ```
 
-Dodaj analogiczne rekordy Gemini, Grok i OSA. Plik z tokenami musi być dostępny tylko dla operatora procesu. Nie wpisuj tokenów do promptów ani nie commituj. Brak scope oznacza odmowę; sesje są prywatne dla agentId, dokumenty wspólne dla klientów z `memory:read`. `projectId` jest kontekstem organizacyjnym i kluczem faktów, nie granicą autoryzacji wielodostępowej.
+Dodaj analogiczne rekordy Gemini, Grok i OSA. Plik z tokenami musi być dostępny tylko dla operatora procesu. Nie wpisuj tokenów do promptów ani nie commituj. W D1-B klient potrzebuje zakresu operacji i przydziału projektu. Brak przydziału oznacza odmowę dostępu do pamięci. Dla kont projektowych jawnie wybierz tryb odczytu. Przykłady poniżej dotyczące globalnego SSE i importu z własną ścieżką wymagają dostępu do całej pamięci. [Konfiguracja i ograniczenia D1-B](PROJECT_AUTHORIZATION_D1B.md).
 
 Ustaw także `NEUROSA_DATABASE_PATH` i `NEUROSA_BRAIN_SOURCE`. Domyślny przykład definiuje brainId w `examples/minimal-brain/brain.nsa`; odczytaj właściwą wartość z `/api/v1/brain/status`.
 
@@ -56,6 +58,8 @@ const result = await brain.runSession(
       memories: [{ title: "Stan projektu", content: "Zweryfikowany opis wyniku", kind: "project" }],
     };
   },
+  undefined,
+  { mode: "CURRENT" },
 );
 ```
 
