@@ -1,3 +1,5 @@
+import { MIGRATION_4_SQL } from "./migration-4";
+import { SqlLifecycleStore } from "./lifecycle";
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -34,7 +36,7 @@ import {
 } from "@neurosa/runtime-domain";
 import Database from "better-sqlite3";
 
-export const LATEST_SCHEMA_VERSION = 3;
+export const LATEST_SCHEMA_VERSION = 4;
 
 type DatabaseRow = Record<string, unknown>;
 
@@ -171,7 +173,7 @@ export const MIGRATION_1_SQL = `
   END;
 `;
 
-const MIGRATION_2_SQL = `
+export const MIGRATION_2_SQL = `
   CREATE TABLE folders (
     folder_id TEXT PRIMARY KEY,
     parent_folder_id TEXT,
@@ -350,10 +352,12 @@ export class SqliteRuntimeRepository
   implements RuntimeRepository, BrainWorkspaceRepository, KnowledgeRepository
 {
   private readonly database: Database.Database;
+  readonly lifecycleStore: SqlLifecycleStore;
 
   constructor(readonly path: string) {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
     this.database = new Database(path);
+    this.lifecycleStore = new SqlLifecycleStore(this.database);
     this.database.pragma("foreign_keys = ON");
     this.database.pragma("journal_mode = WAL");
     this.database.pragma("busy_timeout = 5000");
@@ -395,6 +399,7 @@ export class SqliteRuntimeRepository
       );
     `,
       );
+    if (current < 4) this.applyMigration(4, MIGRATION_4_SQL);
   }
 
   getSchemaVersion(): number {
@@ -651,7 +656,11 @@ export class SqliteRuntimeRepository
     }));
   }
 
-  searchDocuments(query: string, limit = 20): readonly DocumentSearchResult[] {
+  searchDocuments(
+    query: string,
+    limit = 20,
+    allowedIds?: readonly string[],
+  ): readonly DocumentSearchResult[] {
     const terms = query
       .trim()
       .split(/\s+/u)
@@ -666,10 +675,11 @@ export class SqliteRuntimeRepository
            FROM document_fts
            JOIN documents ON documents.document_id = document_fts.document_id
            WHERE document_fts MATCH ? AND documents.deleted_at IS NULL AND documents.archived = 0
+           ${allowedIds === undefined ? "" : "AND documents.document_id IN (SELECT value FROM json_each(?))"}
            ORDER BY rank, documents.updated_at DESC
            LIMIT ?`,
         )
-        .all(terms, limit),
+        .all(terms, ...(allowedIds === undefined ? [] : [JSON.stringify(allowedIds)]), limit),
     );
     return rows.map((row): DocumentSearchResult => ({
       document: this.documentFromRow(row),

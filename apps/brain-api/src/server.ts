@@ -2,7 +2,8 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import {
-  BRAIN_API_SCOPES,
+  parseCredentials,
+  projectAccessSchema,
   BrainApiServer,
   type BrainApiScope,
   type BrainApiCredential,
@@ -10,46 +11,48 @@ import {
 import { compileSource } from "@neurosa/compiler";
 import { NeurosaRuntime } from "@neurosa/neural-runtime";
 import { SqliteRuntimeRepository } from "@neurosa/storage";
-import { z } from "zod";
 import { listenOptions } from "./config.js";
 
 const listen = listenOptions(process.env);
 
 function scopesFromEnv(): BrainApiScope[] {
-  const raw = process.env.NEUROSA_API_SCOPES ?? "admin";
+  const raw = process.env.NEUROSA_API_SCOPES ?? "";
   return raw
     .split(",")
     .map((scope) => scope.trim())
     .filter(Boolean) as BrainApiScope[];
 }
 
+function access(raw: string | undefined) {
+  if (raw === undefined) return [];
+  if (raw === "legacy-all") return raw;
+  try {
+    const grants = projectAccessSchema.parse(JSON.parse(raw));
+    if (Array.isArray(grants)) return grants;
+  } catch {
+    /* Do not log configuration values. */
+  }
+  throw new Error("Nieprawidłowe przydziały projektów");
+}
 const credentialFile = process.env.NEUROSA_CREDENTIALS_FILE;
 let credentials: readonly BrainApiCredential[];
 if (credentialFile !== undefined) {
-  const schema = z
-    .array(
-      z
-        .object({
-          token: z.string().min(24),
-          agentId: z.string().min(1).max(200),
-          scopes: z.array(z.enum(BRAIN_API_SCOPES)),
-        })
-        .strict(),
-    )
-    .min(1);
-  credentials = schema.parse(
-    JSON.parse(await readFile(resolve(credentialFile), "utf8")) as unknown,
-  );
-  if (
-    new Set(credentials.map((c) => c.token)).size !== credentials.length ||
-    new Set(credentials.map((c) => c.agentId)).size !== credentials.length
-  )
-    throw new Error("Każdy klient wymaga osobnego tokenu i agentId");
+  const raw = await readFile(resolve(credentialFile), "utf8");
+  try {
+    credentials = parseCredentials(JSON.parse(raw) as unknown);
+  } catch {
+    throw new Error("Nieprawidłowy plik uprawnień Brain API");
+  }
 } else {
   const token = process.env.NEUROSA_API_TOKEN;
   if (token === undefined) throw new Error("Ustaw NEUROSA_API_TOKEN lub NEUROSA_CREDENTIALS_FILE");
   credentials = [
-    { token, agentId: process.env.NEUROSA_AGENT_ID ?? "operator-localny", scopes: scopesFromEnv() },
+    {
+      token,
+      agentId: process.env.NEUROSA_AGENT_ID ?? "operator-localny",
+      scopes: scopesFromEnv(),
+      projectAccess: access(process.env.NEUROSA_PROJECT_ACCESS),
+    },
   ];
   const osaToken = process.env.NEUROSA_OSA_PROOF_TOKEN;
   if (osaToken !== undefined) {
@@ -60,10 +63,12 @@ if (credentialFile !== undefined) {
       {
         token: osaToken,
         agentId: "osa-proof-production",
+        projectAccess: access(process.env.NEUROSA_OSA_PROOF_PROJECT_ACCESS),
         scopes: ["brain:read", "memory:read", "memory:write"],
       },
     ];
   }
+  credentials = parseCredentials(credentials);
 }
 
 const sourcePath = resolve(process.env.NEUROSA_BRAIN_SOURCE ?? "examples/minimal-brain/brain.nsa");

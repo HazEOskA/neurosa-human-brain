@@ -1,9 +1,21 @@
 import { randomUUID } from "node:crypto";
-import type { AgentSession, MemoryWrite } from "@neurosa/document-domain";
+import {
+  scopes,
+  type RecallOptions,
+  type AgentSession,
+  type MemoryWrite,
+} from "@neurosa/document-domain";
 import { z } from "zod";
 
 export const CONNECT_PROVIDERS = ["chatgpt", "claude", "gemini", "grok", "osa", "other"] as const;
 const contextSchema = z.object({
+  mode: z.enum(["HISTORY", "CURRENT", "ACTIONABLE"]).optional(),
+  legacy: z.boolean().optional(),
+  projectId: z.string().optional(),
+  scope: z.enum(scopes).optional(),
+  restrictions: z
+    .array(z.object({ subjectId: z.string(), scope: z.enum(scopes), ledgerEventId: z.string() }))
+    .optional(),
   brainId: z.string(),
   ledgerValid: z.boolean(),
   text: z.string(),
@@ -37,6 +49,17 @@ export interface ConnectOptions {
   readonly fetch?: typeof globalThis.fetch;
   readonly timeoutMs?: number;
 }
+export const projectStateSchema = z.object({
+  halted: z.boolean(),
+  epoch: z.number().int().nonnegative(),
+  eventId: z.string().min(1).nullable(),
+});
+export type ProjectState = z.infer<typeof projectStateSchema>;
+export const projectKey = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine((v) => v.trim() === v && !["*", ".", ".."].includes(v));
 export class NeurosaConnect {
   private readonly fetcher: typeof globalThis.fetch;
   private readonly url: string;
@@ -52,7 +75,12 @@ export class NeurosaConnect {
     this.url = options.baseUrl.replace(/\/+$/u, "");
     this.fetcher = options.fetch ?? globalThis.fetch;
   }
-  async request(path: string, method = "GET", body?: unknown): Promise<unknown> {
+  async request(
+    path: string,
+    method = "GET",
+    body?: unknown,
+    idempotencyKey?: string,
+  ): Promise<unknown> {
     const response = await this.fetcher(`${this.url}/api/v1/${path}`, {
       method,
       redirect: "error",
@@ -60,6 +88,14 @@ export class NeurosaConnect {
         authorization: `Bearer ${this.options.token}`,
         "content-type": "application/json",
         "x-neurosa-brain-id": this.options.brainId,
+        ...(idempotencyKey === undefined
+          ? {}
+          : {
+              "idempotency-key": z
+                .string()
+                .regex(/^[!-~]{1,200}$/)
+                .parse(idempotencyKey),
+            }),
       },
       signal: AbortSignal.timeout(this.options.timeoutMs ?? 15000),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -74,6 +110,27 @@ export class NeurosaConnect {
     if (response.status === 204) return null;
     return response.json() as Promise<unknown>;
   }
+  private async control(
+    projectId: string,
+    operation: "state" | "stop" | "resume",
+    body?: object,
+    key?: string,
+  ): Promise<ProjectState> {
+    const path = "projects/" + encodeURIComponent(projectKey.parse(projectId)) + "/" + operation;
+    return projectStateSchema.parse(
+      await this.request(path, operation === "state" ? "GET" : "POST", body, key),
+    );
+  }
+  projectState(projectId: string) {
+    return this.control(projectId, "state");
+  }
+  // Operator-only. Never register these two methods as model tools.
+  stopProject(projectId: string, reason: string, idempotencyKey: string) {
+    return this.control(projectId, "stop", { reason }, idempotencyKey);
+  }
+  resumeProject(projectId: string, epoch: number, reason: string, idempotencyKey: string) {
+    return this.control(projectId, "resume", { reason, epoch }, idempotencyKey);
+  }
   async status(): Promise<void> {
     const result = z
       .object({ brainId: z.string(), ledgerValid: z.boolean() })
@@ -81,12 +138,46 @@ export class NeurosaConnect {
     if (result.brainId !== this.options.brainId || !result.ledgerValid)
       throw new Error("Nieprawidłowy mózg lub uszkodzony ledger");
   }
-  async recall(query: string, maxChars = 12000): Promise<BrainContext> {
+  async recall(
+    query: string,
+    maxChars = 12000,
+    options?: RecallOptions,
+    legacyProjectId?: string,
+  ): Promise<BrainContext> {
+    if (
+      options &&
+      (!options.mode || !options.projectId || (options.mode === "ACTIONABLE" && !options.scope))
+    )
+      throw new Error("Invalid recall options");
     const context = contextSchema.parse(
-      await this.request("brain/recall", "POST", { query, includeCore: true, maxChars }),
+      await this.request("brain/recall", "POST", {
+        ...options,
+        ...(!options && legacyProjectId !== undefined ? { legacyProjectId } : {}),
+        query,
+        includeCore: true,
+        maxChars,
+      }),
     );
     if (context.brainId !== this.options.brainId || !context.ledgerValid)
       throw new Error("Nieprawidłowy mózg lub uszkodzony ledger");
+    if (
+      options &&
+      (context.legacy ||
+        context.mode !== options.mode ||
+        context.projectId !== options.projectId ||
+        context.scope !== (options.scope ?? "ALL_ACTIONS"))
+    )
+      throw new Error("Recall policy mismatch");
+    if (options?.mode === "ACTIONABLE")
+      z.array(
+        z.object({
+          actionable: z.literal(true),
+          mode: z.literal("ACTIONABLE"),
+          status: z.literal("OPEN"),
+          eligibility: z.literal("ELIGIBLE"),
+          sourceCurrent: z.literal(true),
+        }),
+      ).parse(context.references);
     return context;
   }
   async startSession(
@@ -94,7 +185,15 @@ export class NeurosaConnect {
     query: string,
     sessionId: string = randomUUID(),
     maxChars = 12000,
+    options?: Omit<RecallOptions, "projectId">,
   ): Promise<ConnectedSession> {
+    if (
+      options &&
+      (!options.mode ||
+        (options.mode === "ACTIONABLE" && !options.scope) ||
+        (options.sourceRevision && options.mode !== "HISTORY"))
+    )
+      throw new Error("Invalid session recall options");
     await this.status();
     const raw = sessionSchema.parse(
       await this.request("sessions", "POST", {
@@ -105,7 +204,14 @@ export class NeurosaConnect {
     );
     if (raw.status !== "OPEN") throw new Error("Sesja jest już zakończona; użyj nowego sessionId");
     const session = JSON.parse(JSON.stringify(raw)) as AgentSession;
-    return new ConnectedSession(this, session, await this.recall(query, maxChars));
+    if (session.projectId !== projectId) throw new Error("Session project mismatch");
+    const policy = options ? { ...options, projectId } : undefined;
+    return new ConnectedSession(
+      this,
+      session,
+      await this.recall(query, maxChars, policy, projectId),
+      policy,
+    );
   }
   async remember(input: MemoryWrite): Promise<unknown> {
     await this.status();
@@ -128,8 +234,9 @@ export class NeurosaConnect {
       session: ConnectedSession,
     ) => Promise<{ result: T; memories: readonly MemoryWrite[] }>,
     sessionId?: string,
+    options?: Omit<RecallOptions, "projectId">,
   ): Promise<T> {
-    const session = await this.startSession(projectId, query, sessionId);
+    const session = await this.startSession(projectId, query, sessionId, 12000, options);
     const output = await work(session.context, session);
     await session.complete(output.memories);
     return output.result;
@@ -140,9 +247,10 @@ export class ConnectedSession {
     private readonly client: NeurosaConnect,
     readonly session: AgentSession,
     public context: BrainContext,
+    private readonly policy?: RecallOptions,
   ) {}
   async recall(query: string, maxChars = 12000): Promise<BrainContext> {
-    this.context = await this.client.recall(query, maxChars);
+    this.context = await this.client.recall(query, maxChars, this.policy, this.session.projectId);
     return this.context;
   }
   remember(input: MemoryWrite): Promise<unknown> {

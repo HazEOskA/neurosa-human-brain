@@ -4,6 +4,8 @@ import type { AddressInfo } from "node:net";
 
 import {
   KnowledgeConflict,
+  scopes,
+  type RecallOptions,
   type MemoryWrite,
   type KnowledgeRepository,
   type BrainDocument,
@@ -14,9 +16,21 @@ import {
   ReplayIntegrityError,
   type NeurosaRuntime,
 } from "@neurosa/neural-runtime";
-import type { RuntimeRepository, ActivationRequest, BrainEvent } from "@neurosa/runtime-domain";
-import { NativeBrainWorkspace } from "@neurosa/workspace";
-import { SharedKnowledge } from "@neurosa/workspace/knowledge";
+import {
+  LIFECYCLE_EVENTS,
+  type RuntimeRepository,
+  type ActivationRequest,
+  type BrainEvent,
+} from "@neurosa/runtime-domain";
+import { normalizeDocumentPath, NativeBrainWorkspace } from "@neurosa/workspace";
+import {
+  safety,
+  Halted,
+  SafetyUnavailable,
+  requireRunning,
+  OwnershipDenied,
+  SharedKnowledge,
+} from "@neurosa/workspace/knowledge";
 import { z } from "zod";
 
 const sourceRevisionSchema = z
@@ -74,15 +88,58 @@ export const BRAIN_API_SCOPES = [
   "memory:read",
   "memory:write",
   "events:read",
+  "human:stop",
+  "human:resume",
   "admin",
 ] as const;
 
 export type BrainApiScope = (typeof BRAIN_API_SCOPES)[number];
 
+const projectIdSchema = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine((v) => v.trim() === v && v !== "*");
+export const projectAccessSchema = z.union([
+  z.literal("legacy-all"),
+  z
+    .array(z.object({ projectId: projectIdSchema, read: z.boolean(), write: z.boolean() }).strict())
+    .refine((rows) => new Set(rows.map((r) => r.projectId)).size === rows.length),
+]);
+const credentialSchema = z
+  .object({
+    token: z
+      .string()
+      .min(24)
+      .refine((v) => v.trim() === v),
+    agentId: z
+      .string()
+      .min(1)
+      .max(200)
+      .refine((v) => v.trim() === v),
+    scopes: z.array(z.enum(BRAIN_API_SCOPES)),
+    projectAccess: projectAccessSchema.optional(),
+  })
+  .strict();
 export interface BrainApiCredential {
   readonly token: string;
   readonly agentId: string;
   readonly scopes: readonly BrainApiScope[];
+  readonly projectAccess?:
+    | "legacy-all"
+    | readonly { readonly projectId: string; readonly read: boolean; readonly write: boolean }[]
+    | undefined;
+}
+export function parseCredentials(input: unknown): readonly BrainApiCredential[] {
+  const result = z.array(credentialSchema).min(1).safeParse(input);
+  if (!result.success) throw new Error("Nieprawidłowa konfiguracja uprawnień Brain API");
+  const rows = result.data;
+  if (
+    new Set(rows.map((c) => c.token)).size !== rows.length ||
+    new Set(rows.map((c) => c.agentId)).size !== rows.length
+  )
+    throw new Error("Każdy klient wymaga osobnego tokenu i agentId");
+  return rows;
 }
 
 export interface BrainApiOptions {
@@ -111,6 +168,7 @@ interface AuthContext {
   readonly agentId: string;
   readonly scopes: ReadonlySet<BrainApiScope>;
   readonly tokenKey: string;
+  readonly projectAccess: NonNullable<BrainApiCredential["projectAccess"]>;
 }
 
 interface JsonError {
@@ -155,6 +213,47 @@ class ApiProblem extends Error {
   }
 }
 
+const explicitRecall = z.object({
+  mode: z.enum(["HISTORY", "CURRENT", "ACTIONABLE"]),
+  projectId: z
+    .string()
+    .min(1)
+    .max(200)
+    .refine((v) => v.trim() === v),
+  subjectId: z.string().trim().min(1).max(500).optional(),
+  scope: z.enum(scopes).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  sourceRevision: sourceRevisionSchema.optional(),
+});
+function readMode(input: Record<string, unknown>): RecallOptions | undefined {
+  if (
+    input.mode === undefined &&
+    input.scope === undefined &&
+    input.subjectId === undefined &&
+    input.projectId === undefined
+  )
+    return undefined;
+  const result = explicitRecall.safeParse(input);
+  if (
+    !result.success ||
+    (result.data.mode === "ACTIONABLE" && !result.data.scope) ||
+    (result.data.mode !== "HISTORY" && result.data.sourceRevision)
+  )
+    throw new ApiProblem(
+      400,
+      "NIEPRAWIDŁOWE_DANE",
+      "Wymagany poprawny tryb, projekt i zakres. Rewizja tylko dla HISTORY.",
+    );
+  const { mode, projectId, scope, subjectId, sourceRevision, limit } = result.data;
+  return {
+    mode,
+    projectId,
+    ...(scope ? { scope } : {}),
+    ...(subjectId ? { subjectId } : {}),
+    ...(sourceRevision ? { sourceRevision } : {}),
+    ...(limit ? { limit } : {}),
+  };
+}
 function safeTokenEqual(left: string, right: string): boolean {
   const leftBuffer = Buffer.from(left);
   const rightBuffer = Buffer.from(right);
@@ -242,9 +341,13 @@ function documentSummary(document: BrainDocument): unknown {
 }
 
 export class BrainEventStream {
-  private readonly clients = new Set<ServerResponse>();
+  private readonly clients = new Map<ServerResponse, (event: BrainEvent) => boolean>();
 
-  subscribe(response: ServerResponse, correlationId: string): void {
+  subscribe(
+    response: ServerResponse,
+    correlationId: string,
+    accept: (event: BrainEvent) => boolean,
+  ): void {
     response.writeHead(200, {
       "content-type": "text/event-stream; charset=utf-8",
       "cache-control": "no-cache, no-transform",
@@ -252,19 +355,19 @@ export class BrainEventStream {
       "x-correlation-id": correlationId,
     });
     response.write(`event: polaczono\ndata: ${JSON.stringify({ status: "POŁĄCZONO" })}\n\n`);
-    this.clients.add(response);
+    this.clients.set(response, accept);
     response.on("close", () => this.clients.delete(response));
   }
 
   publish(events: readonly BrainEvent[]): void {
     for (const event of events) {
       const frame = `id: ${event.eventId}\nevent: ${event.eventType}\ndata: ${JSON.stringify(event)}\n\n`;
-      for (const client of this.clients) client.write(frame);
+      for (const [client, accept] of this.clients) if (accept(event)) client.write(frame);
     }
   }
 
   close(): void {
-    for (const client of this.clients) client.end();
+    for (const client of this.clients.keys()) client.end();
     this.clients.clear();
   }
 }
@@ -297,7 +400,7 @@ export class BrainApiServer {
         throw new Error("Token Brain API musi mieć co najmniej 24 znaki");
       }
     }
-    this.credentials = options.credentials;
+    this.credentials = parseCredentials(options.credentials);
     this.allowedOrigins = new Set(options.allowedOrigins ?? []);
     this.maxBodyBytes = options.maxBodyBytes ?? 1024 * 1024;
     this.rateLimitPerMinute = options.rateLimitPerMinute ?? 120;
@@ -378,19 +481,25 @@ export class BrainApiServer {
       }
     } catch (error: unknown) {
       const problem =
-        error instanceof KnowledgeConflict
-          ? new ApiProblem(
-              409,
-              "KONFLIKT",
-              `${error.message}; aktualna rewizja: ${String(error.currentRevision ?? "UNKNOWN")}`,
-            )
-          : error instanceof ActivationIdConflict
-            ? new ApiProblem(409, "KONFLIKT_AKTYWACJI", error.message)
-            : error instanceof ReplayIntegrityError
-              ? new ApiProblem(409, "NIEZGODNY_REPLAY", error.message)
-              : error instanceof ApiProblem
-                ? error
-                : new ApiProblem(500, "BŁĄD_WEWNĘTRZNY", "Wewnętrzny błąd Brain API");
+        error instanceof Halted
+          ? new ApiProblem(423, "HALTED", "Projekt zatrzymany")
+          : error instanceof SafetyUnavailable
+            ? new ApiProblem(503, "UNKNOWN", "Stan STOP niedostępny")
+            : error instanceof OwnershipDenied
+              ? new ApiProblem(403, "BRAK_UPRAWNIEŃ", "Brak dostępu do dokumentu")
+              : error instanceof KnowledgeConflict
+                ? new ApiProblem(
+                    409,
+                    "KONFLIKT",
+                    `${error.message}; aktualna rewizja: ${String(error.currentRevision ?? "UNKNOWN")}`,
+                  )
+                : error instanceof ActivationIdConflict
+                  ? new ApiProblem(409, "KONFLIKT_AKTYWACJI", error.message)
+                  : error instanceof ReplayIntegrityError
+                    ? new ApiProblem(409, "NIEZGODNY_REPLAY", error.message)
+                    : error instanceof ApiProblem
+                      ? error
+                      : new ApiProblem(500, "BŁĄD_WEWNĘTRZNY", "Wewnętrzny błąd Brain API");
       const payload: JsonError = { code: problem.code, message: problem.message, correlationId };
       json(response, problem.status, payload, correlationId);
     }
@@ -407,6 +516,62 @@ export class BrainApiServer {
       throw new ApiProblem(404, "NIE_ZNALEZIONO", "Nie znaleziono endpointu Brain API");
     }
     const route = parts.slice(2);
+    if (route.length === 3 && route[0] === "projects" && route[1] && route[2]) {
+      const projectId = decodeURIComponent(route[1]);
+      const op = route[2];
+      if (!projectIdSchema.safeParse(projectId).success) this.denyProject();
+      const brainId = this.runtime.getProgram().brainId;
+      if (request.method === "GET" && op === "state") {
+        this.requireProject(auth, projectId, "read");
+        json(response, 200, safety(this.repository, brainId, projectId), correlationId);
+        return;
+      }
+      if (request.method === "POST" && (op === "stop" || op === "resume")) {
+        if (
+          !auth.scopes.has(op === "stop" ? "human:stop" : "human:resume") ||
+          auth.projectAccess === "legacy-all" ||
+          !auth.projectAccess.some((g) => g.projectId === projectId && g.write)
+        )
+          this.denyProject();
+        const key = request.headers["idempotency-key"];
+        const schema = z.object({ reason: z.string().trim().min(1).max(500) });
+        const parsed = (
+          op === "stop"
+            ? schema.strict()
+            : schema.extend({ epoch: z.number().int().positive() }).strict()
+        ).safeParse(await this.readJson(request));
+        if (!parsed.success || typeof key !== "string" || !key.trim() || key.length > 200)
+          throw new ApiProblem(400, "INVALID", "Wymagany klucz i prawidłowe dane");
+        json(
+          response,
+          200,
+          safety(this.repository, brainId, projectId, {
+            ...parsed.data,
+            key,
+            actorId: auth.agentId,
+          }),
+          correlationId,
+        );
+        return;
+      }
+    }
+
+    // Global runtime routes still require explicit shared access.
+    if (
+      auth.projectAccess !== "legacy-all" &&
+      ![
+        "brain/events",
+        "brain/events/stream",
+        "brain/status",
+        "brain/recall",
+        "brain/remember",
+        "brain/observe",
+        "documents",
+      ].includes(route.join("/")) &&
+      !(route[0] === "documents" && route.length === 2) &&
+      route[0] !== "sessions"
+    )
+      this.denyProject();
 
     if (request.method === "GET" && route.join("/") === "brain/status") {
       this.requireScope(auth, "brain:read");
@@ -462,35 +627,42 @@ export class BrainApiServer {
       return;
     }
 
-    if (request.method === "GET" && route.join("/") === "brain/events") {
+    if (
+      request.method === "GET" &&
+      ["brain/events", "brain/events/stream"].includes(route.join("/"))
+    ) {
       this.requireScope(auth, "events:read");
-      const after = Number(query(request).get("afterSequence") ?? "0");
-      const events = this.runtime
-        .listEvents()
-        .filter((event) => event.sequence > (Number.isFinite(after) ? after : 0));
-      json(response, 200, { events }, correlationId);
-      return;
-    }
-
-    if (request.method === "GET" && route.join("/") === "brain/events/stream") {
-      this.requireScope(auth, "events:read");
-      this.eventStream.subscribe(response, correlationId);
-      const lastId = request.headers["last-event-id"];
-      const cursor = Number(query(request).get("afterSequence") ?? "0");
-      const previous =
-        typeof lastId === "string"
-          ? this.runtime.listEvents().find((event) => event.eventId === lastId)?.sequence
-          : undefined;
-      for (const event of this.runtime
-        .listEvents()
-        .filter((event) => event.sequence > (previous ?? (Number.isFinite(cursor) ? cursor : 0)))) {
+      const params = query(request);
+      const accept = this.eventFilter(auth, params.get("projectId"));
+      const raw = params.get("afterSequence") ?? "0";
+      let after = Number(raw);
+      if (!/^\d+$/.test(raw) || !Number.isSafeInteger(after))
+        throw new ApiProblem(400, "NIEPRAWIDŁOWE_DANE", "Nieprawidłowy kursor");
+      const stream = route[2] === "stream";
+      const snapshot = this.runtime.listEvents();
+      const last = request.headers["last-event-id"];
+      if (stream && last !== undefined) {
+        const found = snapshot.find((e) => e.eventId === last && accept(e));
+        if (!found) throw new ApiProblem(409, "KONFLIKT", "Niedostępny kursor");
+        after = found.sequence;
+      }
+      const events = snapshot.filter((e) => e.sequence > after && accept(e));
+      if (!stream) {
+        json(response, 200, { events }, correlationId);
+        return;
+      }
+      const watermark = Math.max(after, snapshot.at(-1)?.sequence ?? 0);
+      this.eventStream.subscribe(
+        response,
+        correlationId,
+        (e) => e.sequence > watermark && accept(e),
+      );
+      for (const event of events)
         response.write(
           `id: ${event.eventId}\nevent: ${event.eventType}\ndata: ${JSON.stringify(event)}\n\n`,
         );
-      }
       return;
     }
-
     if (request.method === "GET" && route.join("/") === "brain/ledger/verify") {
       this.requireScope(auth, "brain:read");
       json(response, 200, this.runtime.verifyLedger(), correlationId);
@@ -534,16 +706,20 @@ export class BrainApiServer {
         requestedRevision === undefined
           ? undefined
           : this.sourceSnapshot(requestedRevision.documentId, requestedRevision.revision);
-      const result = this.runtime.activate(
-        activation,
-        snapshot === undefined
-          ? undefined
-          : {
-              documentId: snapshot.documentId,
-              documentRevision: snapshot.revision,
-              documentHash: snapshot.contentHash,
-            },
-      );
+      const result = this.repository.atomic(() => {
+        if (!this.repository.verifyLedger().valid) throw new SafetyUnavailable();
+        requireRunning(this.repository, this.runtime.getProgram().brainId);
+        return this.runtime.activate(
+          activation,
+          snapshot === undefined
+            ? undefined
+            : {
+                documentId: snapshot.documentId,
+                documentRevision: snapshot.revision,
+                documentHash: snapshot.contentHash,
+              },
+        );
+      });
       json(response, 200, result, correlationId);
       return;
     }
@@ -601,14 +777,59 @@ export class BrainApiServer {
 
     if (request.method === "GET" && route.length === 1 && route[0] === "documents") {
       this.requireScope(auth, "memory:read");
-      const search = query(request).get("q")?.trim();
+      const params = query(request);
+      const search = params.get("q")?.trim();
+      if (
+        params.has("mode") ||
+        params.has("projectId") ||
+        params.has("scope") ||
+        params.has("subjectId")
+      ) {
+        const options = readMode({
+          ...Object.fromEntries(params),
+          limit: Number(params.get("limit") ?? 20),
+        });
+        if (!options || !search || params.has("sourceRevision"))
+          throw new ApiProblem(
+            400,
+            "NIEPRAWIDŁOWE_DANE",
+            "Wymagane zapytanie q bez sourceRevision",
+          );
+        this.requireProject(auth, options.projectId, "read");
+        const result = this.knowledge.recall(search, options, false);
+        json(
+          response,
+          200,
+          { ...result, results: "memories" in result ? result.memories : [] },
+          correlationId,
+        );
+        return;
+      }
+      const ids = this.readableIds(auth);
       if (search !== undefined && search.length > 0) {
-        json(response, 200, { results: this.workspace.search(search) }, correlationId);
+        json(
+          response,
+          200,
+          {
+            mode: "HISTORY",
+            legacy: true,
+            actionable: false,
+            results: this.repository
+              .searchDocuments(search, 20, ids)
+              .filter((h) => !ids || ids.includes(h.document.documentId)),
+          },
+          correlationId,
+        );
       } else {
         json(
           response,
           200,
-          { documents: this.repository.listDocuments().map(documentSummary) },
+          {
+            documents: this.repository
+              .listDocuments()
+              .filter((d) => !ids || ids.includes(d.documentId))
+              .map(documentSummary),
+          },
           correlationId,
         );
       }
@@ -617,6 +838,7 @@ export class BrainApiServer {
 
     if (request.method === "GET" && route[0] === "documents" && route[1] !== undefined) {
       this.requireScope(auth, "memory:read");
+      this.checkDocument(auth, route[1], "read");
       json(response, 200, this.workspace.getDocument(route[1]), correlationId);
       return;
     }
@@ -624,6 +846,7 @@ export class BrainApiServer {
     if (request.method === "POST" && route.length === 1 && route[0] === "documents") {
       this.requireScope(auth, "memory:write");
       const input = memoryInput(await this.readJson(request));
+      this.checkWrite(auth, input);
       if (input.path === undefined)
         throw new ApiProblem(400, "NIEPRAWIDŁOWE_DANE", "Wymagana ścieżka dokumentu");
       const result = this.knowledge.write(auth.agentId, input);
@@ -634,8 +857,10 @@ export class BrainApiServer {
     if (request.method === "PATCH" && route[0] === "documents" && route[1] !== undefined) {
       this.requireScope(auth, "memory:write");
       const body = (await this.readJson(request)) as DocumentMutationInput;
+      this.checkDocument(auth, route[1], "write");
       const title = asString(body.title, "title", false);
       const path = asString(body.path, "path", false);
+      if (path !== undefined) this.checkPath(auth, path, route[1]);
       const content = asString(body.content, "content", false);
       const pinned = asBoolean(body.pinned, "pinned");
       const favorite = asBoolean(body.favorite, "favorite");
@@ -668,6 +893,7 @@ export class BrainApiServer {
 
     if (request.method === "DELETE" && route[0] === "documents" && route[1] !== undefined) {
       this.requireScope(auth, "memory:write");
+      this.checkDocument(auth, route[1], "write");
       const expected = query(request).get("expectedRevision");
       this.knowledge.remove(
         auth.agentId,
@@ -690,6 +916,27 @@ export class BrainApiServer {
         includeCore?: unknown;
         sourceRevision?: unknown;
       };
+      if (["mode", "scope", "subjectId", "projectId"].some((k) => query(request).has(k)))
+        throw new ApiProblem(400, "NIEPRAWIDŁOWE_DANE", "Parametry recall wymagane w JSON");
+      const options = readMode(body);
+      if (options) {
+        this.requireProject(auth, options.projectId, "read");
+        const search = asString(body.query, "query") as string;
+        const core = asBoolean(body.includeCore, "includeCore") ?? false;
+        if (core) this.requireScope(auth, "brain:read");
+        if (options.sourceRevision && !core)
+          throw new ApiProblem(400, "NIEPRAWIDŁOWE_DANE", "Historyczny recall wymaga includeCore");
+        const maxChars = asNumber(body.maxChars, "maxChars", 12000, 512, 64000, true);
+        json(
+          response,
+          200,
+          { query: search, ...this.knowledge.recall(search, options, core, maxChars) },
+          correlationId,
+        );
+        return;
+      }
+      const hint = (body as { legacyProjectId?: unknown }).legacyProjectId;
+      const ids = this.readableIds(auth, hint);
       const sourceRevision = parseSourceRevision(body.sourceRevision);
       if (sourceRevision !== undefined && body.includeCore !== true)
         throw new ApiProblem(400, "NIEPRAWIDŁOWE_DANE", "Historyczny recall wymaga includeCore");
@@ -705,7 +952,10 @@ export class BrainApiServer {
             query: search,
             brainId: this.runtime.getProgram().brainId,
             ledgerValid: this.runtime.verifyLedger().valid,
-            ...this.knowledge.context(search, maxChars, limit, sourceRevision),
+            mode: "HISTORY",
+            legacy: true,
+            actionable: false,
+            ...this.knowledge.context(search, maxChars, limit, sourceRevision, ids),
           },
           correlationId,
         );
@@ -713,7 +963,15 @@ export class BrainApiServer {
         json(
           response,
           200,
-          { query: search, memories: this.workspace.search(search, limit) },
+          {
+            query: search,
+            mode: "HISTORY",
+            legacy: true,
+            actionable: false,
+            memories: this.repository
+              .searchDocuments(search, limit, ids)
+              .filter((h) => !ids || ids.includes(h.document.documentId)),
+          },
           correlationId,
         );
       }
@@ -726,6 +984,7 @@ export class BrainApiServer {
     ) {
       this.requireScope(auth, "memory:write");
       let input = memoryInput(await this.readJson(request));
+      this.checkWrite(auth, input);
       if (
         input.path === undefined &&
         input.factKey === undefined &&
@@ -760,6 +1019,7 @@ export class BrainApiServer {
       if (!parsed.success)
         throw new ApiProblem(400, "NIEPRAWIDŁOWE_DANE", "Nieprawidłowe dane sesji");
       const { sessionId, projectId, provider } = parsed.data;
+      this.requireProject(auth, projectId, "write");
       json(
         response,
         200,
@@ -782,16 +1042,12 @@ export class BrainApiServer {
         .safeParse(await this.readJson(request));
       if (!parsed.success)
         throw new ApiProblem(400, "NIEPRAWIDŁOWE_DANE", "Wymagana lista wyników sesji (maks. 100)");
-      json(
-        response,
-        200,
-        this.knowledge.completeSession(
-          auth.agentId,
-          decodeURIComponent(route[1]),
-          parsed.data.entries.map(memoryInput),
-        ),
-        correlationId,
-      );
+      const id = decodeURIComponent(route[1]);
+      const session = this.knowledge.session(id, auth.agentId);
+      this.requireProject(auth, session.projectId, "write");
+      const entries = parsed.data.entries.map(memoryInput);
+      for (const entry of entries) this.checkWrite(auth, entry, session.projectId);
+      json(response, 200, this.knowledge.completeSession(auth.agentId, id, entries), correlationId);
       return;
     }
     if (
@@ -801,12 +1057,9 @@ export class BrainApiServer {
       route.length === 2
     ) {
       this.requireScope(auth, "memory:read");
-      json(
-        response,
-        200,
-        this.knowledge.session(decodeURIComponent(route[1]), auth.agentId),
-        correlationId,
-      );
+      const session = this.knowledge.session(decodeURIComponent(route[1]), auth.agentId);
+      this.requireProject(auth, session.projectId, "read");
+      json(response, 200, session, correlationId);
       return;
     }
 
@@ -845,7 +1098,96 @@ export class BrainApiServer {
       agentId: credential.agentId,
       scopes: new Set(credential.scopes),
       tokenKey: credential.agentId,
+      projectAccess: credential.projectAccess ?? [],
     };
+  }
+
+  private requireProject(
+    auth: AuthContext,
+    projectId: string | undefined,
+    operation: "read" | "write",
+  ): void {
+    this.requireScope(auth, operation === "read" ? "memory:read" : "memory:write");
+    if (auth.projectAccess === "legacy-all") return;
+    if (!auth.projectAccess.some((g) => g.projectId === projectId && g[operation]))
+      this.denyProject();
+  }
+  private denyProject(): never {
+    throw new ApiProblem(403, "BRAK_UPRAWNIEŃ", "Brak uprawnień do operacji w projekcie");
+  }
+  private eventFilter(auth: AuthContext, project: string | null) {
+    const grants = auth.projectAccess;
+    if (grants === "legacy-all" && project === null) return () => true;
+    const allowed =
+      grants === "legacy-all"
+        ? null
+        : new Set(grants.filter((g) => g.read).map((g) => g.projectId));
+    if (
+      allowed?.size === 0 ||
+      (project !== null && (!project.trim() || (allowed && !allowed.has(project))))
+    )
+      this.denyProject();
+    const brain = this.runtime.getProgram().brainId;
+    return (event: BrainEvent) => {
+      const data = event.payload as {
+        projectId?: unknown;
+        brainId?: unknown;
+        row?: { projectId?: unknown; brainId?: unknown };
+      };
+      const lifecycle = LIFECYCLE_EVENTS.some((t) => t === event.eventType);
+      const session =
+        event.eventType === "SESSION_STARTED" || event.eventType === "SESSION_COMPLETED";
+      if (
+        !lifecycle &&
+        !session &&
+        !["MEMORY_WRITTEN", "SOURCE_LINKED", "DOCUMENT_UPDATED", "DOCUMENT_DELETED"].includes(
+          event.eventType,
+        )
+      )
+        return false;
+      const record = lifecycle ? data?.row : data;
+      if (!record || (!session && record.brainId !== brain)) return false;
+      const id = record.projectId;
+      return (
+        typeof id === "string" &&
+        (project === null || project === id) &&
+        (!allowed || allowed.has(id))
+      );
+    };
+  }
+  private readableIds(auth: AuthContext, hint?: unknown) {
+    if (auth.projectAccess === "legacy-all") return undefined;
+    const readable = auth.projectAccess.filter((g) => g.read);
+    const project = hint === undefined && readable.length === 1 ? readable[0]?.projectId : hint;
+    if (typeof project !== "string") this.denyProject();
+    this.requireProject(auth, project, "read");
+    return [...this.knowledge.owners()].filter(([, owner]) => owner === project).map(([id]) => id);
+  }
+  private checkDocument(auth: AuthContext, id: string, operation: "read" | "write") {
+    if (auth.projectAccess === "legacy-all") return;
+    this.requireProject(auth, this.knowledge.owners().get(id) ?? undefined, operation);
+  }
+  private checkPath(auth: AuthContext, path: string, id?: string, project?: string) {
+    let normalized: string;
+    try {
+      normalized = normalizeDocumentPath(path);
+    } catch {
+      throw new ApiProblem(400, "NIEPRAWIDŁOWE_DANE", "Nieprawidłowa ścieżka");
+    }
+    if (auth.projectAccess === "legacy-all") return;
+    const doc = this.repository.loadDocumentByPath(normalized);
+    if (
+      doc &&
+      (id !== undefined
+        ? doc.documentId !== id
+        : this.knowledge.owners().get(doc.documentId) !== project)
+    )
+      this.denyProject();
+  }
+  private checkWrite(auth: AuthContext, input: MemoryWrite, sessionProject?: string) {
+    this.requireProject(auth, sessionProject ?? input.projectId, "write");
+    if (input.path !== undefined)
+      this.checkPath(auth, input.path, undefined, sessionProject ?? input.projectId);
   }
 
   private requireScope(auth: AuthContext, scope: BrainApiScope): void {

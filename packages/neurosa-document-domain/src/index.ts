@@ -1,3 +1,5 @@
+import type { LifecycleStore, Scope } from "./lifecycle";
+export * from "./lifecycle";
 import type { AgentSession, MemoryMetadata, ImportCheckpoint, OperationReceipt } from "./connect";
 
 export type DocumentSourceType = "NATIVE" | "OBSIDIAN_IMPORT" | "FILE_IMPORT" | "API";
@@ -82,7 +84,11 @@ export interface BrainWorkspaceRepository {
   loadDocumentByPath(path: string): BrainDocument | null;
   listDocuments(options?: DocumentListOptions): readonly BrainDocument[];
   listDocumentRevisions(documentId: string): readonly DocumentRevision[];
-  searchDocuments(query: string, limit?: number): readonly DocumentSearchResult[];
+  searchDocuments(
+    query: string,
+    limit?: number,
+    allowedIds?: readonly string[],
+  ): readonly DocumentSearchResult[];
   softDeleteDocument(documentId: string, deletedAt: string): void;
   restoreDocument(documentId: string, updatedAt: string): void;
   touchDocument(documentId: string, openedAt: string): void;
@@ -94,6 +100,7 @@ export interface BrainWorkspaceRepository {
 export * from "./connect";
 
 export interface KnowledgeRepository extends BrainWorkspaceRepository {
+  readonly lifecycleStore?: LifecycleStore;
   atomic<T>(operation: () => T): T;
   getSession(id: string): AgentSession | null;
   saveSession(session: AgentSession): void;
@@ -105,4 +112,14 @@ export interface KnowledgeRepository extends BrainWorkspaceRepository {
   saveImport(key: string, checkpoint: ImportCheckpoint): void;
   getReceipt(key: string): OperationReceipt | null;
   saveReceipt(key: string, receipt: OperationReceipt): void;
+}
+
+export type RecallMode = "HISTORY" | "CURRENT" | "ACTIONABLE";
+export interface RecallOptions {
+  mode: RecallMode;
+  projectId: string;
+  scope?: Scope;
+  subjectId?: string;
+  sourceRevision?: { documentId: string; revision: number };
+  limit?: number;
 }

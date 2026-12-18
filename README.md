@@ -75,6 +75,8 @@ pnpm exec vitest run tests/integration/natural-memory-recall.test.ts
 
 Jeden proces Brain API może obsługiwać wielu klientów. Każdy klient dostaje własny token i identyfikator agenta. SDK, HTTP i narzędzia MCP korzystają z tej samej pamięci.
 
+Dla N4 sprawdź [tryby odczytu](docs/FACT_LIFECYCLE_RECALL_v0.3.md), [izolację zdarzeń](docs/PROJECT_EVENTS_N1.md) i [STOP projektu](docs/HUMAN_STOP_N2.md). HISTORIA służy do przeglądu. Przy planowaniu działań stosuj `ACTIONABLE` z projektem i zakresem. Przed aktualizacją wykonaj kopię SQLite.
+
 ### 1. Uruchom Brain API
 
 Poniższy przykład dla Bash tworzy tymczasową bazę demonstracyjną oraz losowy token do odczytu. Do pracy z istniejącymi danymi najpierw przeczytaj [instrukcję wdrożenia](docs/NEUROSA_DEPLOYMENT.md).
@@ -82,6 +84,7 @@ Poniższy przykład dla Bash tworzy tymczasową bazę demonstracyjną oraz losow
 ```bash
 export NEUROSA_API_TOKEN="$(node -p 'crypto.randomUUID()')"
 export NEUROSA_API_SCOPES="brain:read,memory:read"
+export NEUROSA_PROJECT_ACCESS='[{"projectId":"demo-a","read":true,"write":false}]'
 export NEUROSA_DATABASE_PATH="$(mktemp -d)/demo.db"
 pnpm brain:api
 ```
@@ -100,7 +103,10 @@ const client = new NeurosaConnect({
   provider: "osa",
 });
 
-const context = await client.recall("follow-up", 12_000);
+const context = await client.recall("follow-up", 12_000, {
+  projectId: "demo-a",
+  mode: "HISTORY",
+});
 console.log(context.references);
 ```
 
@@ -113,13 +119,15 @@ Wyślij żądanie `POST /api/v1/brain/recall` z nagłówkami `Authorization: Bea
 
 ```json
 {
+  "projectId": "demo-a",
+  "mode": "HISTORY",
   "query": "follow-up",
   "includeCore": true,
   "limit": 5
 }
 ```
 
-W MCP wywołaj `neurosa_recall` z polem `query` i opcjonalnym `maxChars`. [Konfiguracja klienta stdio i sesji](docs/NEUROSA_CONNECT.md).
+W MCP wywołaj `neurosa_recall` z polami `query`, `projectId: "demo-a"`, `mode: "HISTORY"` i opcjonalnym `maxChars`. [Konfiguracja klienta stdio i sesji](docs/NEUROSA_CONNECT.md).
 
 </details>
 
@@ -172,7 +180,7 @@ Importer czyta źródłowy Vault, kopiuje notatki i obsługiwane załączniki or
 
 ## Granice działania
 
-- **Autoryzacja.** `projectId` służy do wyboru danych. Nie zapewnia izolacji dostępu między klientami. Przed wysyłką lub innym skutkiem zewnętrznym wykonawca musi ponownie sprawdzić aktualną decyzję i uprawnienia.
+- **Autoryzacja.** `projectId` służy do wyboru danych. Serwer sprawdza [przydział projektu i zakresy tokenu](docs/PROJECT_AUTHORIZATION_D1B.md). Brak przydziału blokuje dostęp do pamięci. Przed wysyłką lub innym skutkiem zewnętrznym wykonawca musi ponownie sprawdzić aktualną decyzję i uprawnienia.
 - **Migracje.** Przed otwarciem istniejącej bazy wykonaj spójną kopię uwzględniającą WAL.
 - **Integralność.** Dziennik umożliwia wykrywanie niespójności łańcucha. Potwierdzenie dostarczenia wiadomości wymaga osobnego dowodu od wykonawcy.
 - **Stan projektu.** Repozytorium powstało jako rekonstrukcja wcześniejszego środowiska. Pełny interfejs Living Brain z Checkpointu D pozostaje poza zakresem zweryfikowanego buildu UI.

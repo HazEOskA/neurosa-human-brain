@@ -213,7 +213,9 @@ describe("Google Drive → rzeczywiste Brain API → recall", () => {
     const f = knowledge();
     const token = "token-testowego-importera-12345678";
     const api = new BrainApiServer(f.runtime, f.repository, {
-      credentials: [{ token, agentId: "drive", scopes: ["admin"] }],
+      credentials: [
+        { token, agentId: "drive", projectAccess: "legacy-all" as const, scopes: ["admin"] },
+      ],
       rateLimitPerMinute: 1000,
     });
     const { url } = await api.start();

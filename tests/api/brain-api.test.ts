@@ -43,8 +43,18 @@ async function fixture(
   runtime.load(compileSource(source, "api-test.nsa").ir);
   const server = new BrainApiServer(runtime, repository, {
     credentials: [
-      { token: ADMIN_TOKEN, agentId: "admin-test", scopes: ["admin"] },
-      { token: READ_TOKEN, agentId: "czytelnik-test", scopes: ["brain:read", "memory:read"] },
+      {
+        token: ADMIN_TOKEN,
+        agentId: "admin-test",
+        projectAccess: "legacy-all" as const,
+        scopes: ["admin"],
+      },
+      {
+        token: READ_TOKEN,
+        agentId: "czytelnik-test",
+        projectAccess: "legacy-all" as const,
+        scopes: ["brain:read", "memory:read"],
+      },
     ],
     allowedOrigins: ["http://127.0.0.1:3000"],
     rateLimitPerMinute: options.rateLimitPerMinute ?? 100,
@@ -333,7 +343,14 @@ describe("NEUROSA-HB Brain API", () => {
     const runtime = new NeurosaRuntime(repository);
     runtime.load(compileSource(source).ir);
     const server = new BrainApiServer(runtime, repository, {
-      credentials: [{ token: ADMIN_TOKEN, agentId: "admin", scopes: ["admin"] }],
+      credentials: [
+        {
+          token: ADMIN_TOKEN,
+          agentId: "admin",
+          projectAccess: "legacy-all" as const,
+          scopes: ["admin"],
+        },
+      ],
     });
     await expect(server.start({ host: "0.0.0.0", port: 0 })).rejects.toThrow("wyłącznie lokalnie");
     runtime.close();

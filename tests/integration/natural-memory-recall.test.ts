@@ -25,6 +25,7 @@ async function fixture() {
       {
         token: TOKEN,
         agentId: "osa-memory-test",
+        projectAccess: "legacy-all" as const,
         scopes: ["brain:read", "memory:read", "memory:write"],
       },
     ],

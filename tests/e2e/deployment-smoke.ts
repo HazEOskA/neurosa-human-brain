@@ -16,7 +16,12 @@ export async function deploymentSmoke(mode: "process" | "docker", image = "neuro
   const dir = await mkdtemp(join(tmpdir(), "neurosa-deployment-"));
   const token = randomUUID();
   const name = `neurosa-test-${randomUUID()}`;
-  const env: NodeJS.ProcessEnv = { ...process.env, NEUROSA_API_TOKEN: token };
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    NEUROSA_PROJECT_ACCESS: "legacy-all",
+    NEUROSA_API_SCOPES: "brain:read,memory:read,memory:write,events:read",
+    NEUROSA_API_TOKEN: token,
+  };
   delete env.NEUROSA_CREDENTIALS_FILE;
   let child: ChildProcess | undefined;
   let container = false;
@@ -75,6 +80,10 @@ export async function deploymentSmoke(mode: "process" | "docker", image = "neuro
         `type=volume,source=${name},target=/data`,
         "--env",
         "NEUROSA_API_TOKEN",
+        "--env",
+        "NEUROSA_PROJECT_ACCESS",
+        "--env",
+        "NEUROSA_API_SCOPES",
         image,
       );
       container = true;
