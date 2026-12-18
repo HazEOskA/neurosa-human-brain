@@ -216,3 +216,7 @@ pnpm smoke:deployment
   <strong>NeurOSA Human Brain Runtime</strong><br />
   <a href="LICENSE">MIT</a> &nbsp;·&nbsp; Bartosz Osiński / OsaTechGPT &nbsp;·&nbsp; <a href="#start">Wróć do startu ↑</a>
 </p>
+
+## Tools I use
+
+- [Telemetry Tracker](https://telemetry-tracker.com/?ref=ref-fb5af680c668f95384942caa) — open-source error tracking for side projects, self-hostable. *(affiliate link: I earn a commission if you subscribe to a paid plan, at no extra cost to you)*
