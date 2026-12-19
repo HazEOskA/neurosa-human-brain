@@ -100,7 +100,7 @@ pnpm connect importuj conversations.json /dane/eksporty claude
 
 Obsługiwane: Markdown, TXT, JSON, CSV, HTML jako tekst, PDF z warstwą tekstową, DOCX. OCR skanów nie jest zaimplementowany. Limit źródła 10 MiB, dokumentu 900000 znaków. Symlinki poza katalogiem źródłowym są blokowane. Zbyt duży, pusty lub nieobsługiwany plik daje błąd; import nie udaje przetworzenia całości.
 
-ChatGPT: eksport z `mapping`, zachowane wszystkie wiadomości/gałęzie i identyfikatory rodziców. Claude: `uuid`, `chat_messages`, `sender`, `text`/bloki content. Dla Gemini/Grok i innych źródeł neutralny JSON:
+ChatGPT: eksport z `mapping`, zachowane wszystkie wiadomości/gałęzie, role, czasy i identyfikatory rodziców. Jawny `current_node` wybiera ścieżkę rodziców od korzenia do wskazanej wiadomości; parser oznacza ją `MAIN`. Pozostałe wiadomości zachowuje jako `ALTERNATE`, w stabilnym porządku identyfikatorów, który nie oznacza chronologii. Brak lub uszkodzona ścieżka (np. cykl albo nieistniejący rodzic) daje `UNKNOWN`, bez domyślnego wyboru gałęzi na podstawie kolejności kluczy JSON. `MAIN` oznacza wyłącznie wybór w eksporcie, nie potwierdzenie prawdziwości ani zgody. Claude: `uuid`, `chat_messages`, `sender`, `text`/bloki content. Dla Gemini/Grok i innych źródeł neutralny JSON:
 
 ```json
 {
@@ -116,7 +116,9 @@ ChatGPT: eksport z `mapping`, zachowane wszystkie wiadomości/gałęzie i identy
 }
 ```
 
-Nieznane natywne formaty eksportów wymagają konwersji do tego kontraktu. Załączniki wiadomości pozostają opisami źródłowymi, nie są automatycznie pobierane. Import nie zamienia wypowiedzi modelu w zatwierdzone fakty. Wiele rozmów importuje się kolejno; błąd późniejszej nie wycofuje wcześniejszych, a ponowienie jest bezpieczne dzięki identyfikatorom źródeł.
+Dodatkowo neutralny korpus może mieć `corpus_id` (lub `id`), opcjonalny `current_node` oraz `events[]`. Każde zdarzenie wymaga unikalnego, stabilnego `id`; parser zachowuje `role`, `text`/`content`, `parent` i `at`/`created_at`/`timestamp`. Dodatkowe pola, w tym `kind`, `key`, `value`, `corrects` i deklarowana `branch`, pozostają jawnymi metadanymi źródłowymi JSON. Wybór gałęzi wymaga poprawnej ścieżki `current_node`; same metadane nie zatwierdzają faktów.
+
+Nieznane natywne formaty eksportów wymagają konwersji do tego kontraktu. Załączniki wiadomości pozostają opisami źródłowymi, nie są automatycznie pobierane. Import zapisuje obserwacje dostępne przez jawny `HISTORY`; nie tworzy automatycznie zatwierdzonych faktów `CURRENT` ani zgód `ACTIONABLE`. Wiele rozmów importuje się kolejno; błąd późniejszej nie wycofuje wcześniejszych, a ponowienie identycznej treści jest bezpieczne dzięki identyfikatorom źródeł. Zmieniona treść wymaga rozstrzygnięcia rewizji opisanego poniżej.
 
 ## Google Drive
 
@@ -143,13 +145,21 @@ Zapis dokumentu, metadanych pamięci/importu, receipt i zdarzenia jest jedną tr
 
 Rozstrzygnięcie: pobierz aktualny dokument i jego revision, porównaj źródła, wybierz treść, wyślij pamięć z tym samym factKey/source i expectedRevision aktualnej wersji. Nie wykonujemy automatycznego „last writer wins”. Decyzję operatora lub agenta reprezentuje jawne żądanie; osobny workflow approvals nie został dodany.
 
+Do podglądu importu służy wyłącznie odczytowy `GET /api/v1/brain/source?projectId=PROJEKT&type=CHAT_EXPORT&id=IDENTYFIKATOR`. Parametry zakoduj przez `URLSearchParams`; `id` jest pełnym identyfikatorem źródła, np. `chatgpt:conversation-id`. Wymagane są `memory:read` oraz grant odczytu wskazanego projektu. Odpowiedź ma postać `{projectId, source: {type, id}, documentId, revision, contentHash}`. Nieistniejące źródło we własnym projekcie zwraca `documentId: null`, `revision: 0`, `contentHash: null`. Obcy projekt daje 403. Odczyt nie tworzy dokumentu, rewizji, checkpointu ani zdarzenia.
+
+Identyfikator dokumentu wynika z istniejącego checkpointu importu, a rewizja i hash z jego aktualnego dokumentu kanonicznego. Dotyczy to także deduplikacji wielu źródeł, późniejszego rozdzielenia źródła i ręcznej edycji dokumentu. Nie wyliczaj docelowej ścieżki `ingest/…` po stronie klienta. Podgląd wiąże ten wynik z wybraną treścią; zatwierdzony zapis przekazuje uzyskane `expectedRevision` i `expectedSourceDocumentId` do `observe`. Drugie pole to ID z podglądu albo `null` dla nowego źródła. Jest opcjonalne dla zgodności starszych klientów, ale nowy importer powinien używać obu warunków: po rozdzieleniu źródła inny dokument może ponownie mieć rewizję 1. Warunki są sprawdzane atomowo w transakcji zapisu; `expectedSourceDocumentId` bez `source` jest błędem 400. 409 wymaga ponownego odczytu i jawnego rozstrzygnięcia, bez automatycznego nadpisania nowszej treści. Po zapisie odczytaj wskazany dokument i sprawdź jego ID, rewizję oraz hash. Odczyt checkpointu pozostaje dostępny podczas STOP; zapis pozostaje zablokowany.
+
+Automatyczny legacy recall wyklucza rekordy technicznego audytu OSA zarówno przed limitem wyszukiwania, jak i z automatycznie dodawanych przypiętych dokumentów. Jawny `HISTORY` oraz odczyt dokumentu/rewizji nadal pozwalają przejrzeć takie źródła. Nie usuwa to zapisów audytowych ani nie zmienia ich w zaakceptowany stan.
+
+Jawny `HISTORY` obejmuje także ręczne zmiany `PATCH /documents/{id}` pomiędzy importami. Wymaga dla nich zgodnego projektu, zdarzenia `DOCUMENT_UPDATED` w ledgerze i hasha zapisanego snapshotu. Można je odczytać zapytaniem albo przez `sourceRevision`; nie odziedziczają zatwierdzenia `CURRENT` ani `ACTIONABLE`.
+
 Ledger potwierdza, kto co zapisał, a nie obiektywną prawdziwość treści. Identyfikatory źródeł są deklaracją uwierzytelnionego klienta. Brak źródła zapisuje się jako UNKNOWN. Hash-chain wykrywa uszkodzenie; zepsuty ledger blokuje zapis i uruchomienie runtime.
 
 ## Kontekst i zdarzenia
 
 Rozszerzony `POST /api/v1/brain/recall` przyjmuje `includeCore: true`, `maxChars` 512–64000 i dotychczasowy limit wyników. Odpowiada text/references/ledgerHead/brainId/ledgerValid/truncated zamiast nieograniczonej treści dokumentów. Budżet dotyczy tekstu promptu w znakach, nie dokładnych tokenów dostawcy. Około 35% rezerwowane jest dla przypiętych dokumentów core; reszta dla fragmentów retrieval. references są dowodami do przechowania poza promptem.
 
-Nowe endpointy: `POST /api/v1/sessions`, `GET /api/v1/sessions/{id}`, `POST /api/v1/sessions/{id}/complete`. Existing observe/remember/documents korzystają z tej samej warstwy zapisu. SSE emituje zaakceptowane zmiany pamięci i sesji, z odtwarzaniem po afterSequence lub Last-Event-ID; nie generuje dekoracyjnych impulsów.
+Endpointy sesji: `POST /api/v1/sessions`, `GET /api/v1/sessions/{id}`, `POST /api/v1/sessions/{id}/complete`. `GET /api/v1/brain/source` odczytuje checkpoint importu i bieżącą rewizję. Istniejące observe/remember/documents korzystają z tej samej warstwy zapisu. SSE emituje zaakceptowane zmiany pamięci i sesji, z odtwarzaniem po afterSequence lub Last-Event-ID; nie generuje dekoracyjnych impulsów.
 
 ## Living Brain: jawny zastany bloker
 

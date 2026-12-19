@@ -1,0 +1,207 @@
+/*
+ * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
+ * - Keep every @import in this top block, above @theme and the rest of the file. Install an
+ *   npm package before @importing its CSS. Never @import a remote URL (web fonts, CDN CSS): the
+ *   build resolves @import from the filesystem. Load those with a <link> in the head() of
+ *   src/routes/__root.tsx and name the family in a --font-* token in @theme inline below.
+ */
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design system definition.
+ *
+ * The design lives in this file: oklch color tokens on the shadcn variables
+ * (--background, --foreground, --primary, --secondary, --muted, --accent, ...) plus
+ * new tokens as needed, font tokens, and custom styles and animations.
+ *
+ * The @theme inline block maps CSS custom properties to Tailwind utility
+ * classes (e.g. --color-primary -> bg-primary, text-primary).
+ *
+ * The :root and .dark blocks define the actual color values using oklch.
+ * All colors MUST use oklch format.
+ *
+ * To add a new semantic color:
+ * 1. Add the variable to :root (light value) and .dark (dark value)
+ * 2. Register it in @theme inline as --color-<name>: var(--<name>)
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-primary-glow: var(--primary-glow);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --radius: 0.75rem;
+  --background: oklch(0.126 0.01 241.8);
+  --foreground: oklch(0.981 0.027 182.4);
+  --card: oklch(0.167 0.019 237.7);
+  --card-foreground: oklch(0.981 0.027 182.4);
+  --popover: oklch(0.167 0.019 237.7);
+  --popover-foreground: oklch(0.981 0.027 182.4);
+  --primary: oklch(0.864 0.169 171.3);
+  --primary-glow: oklch(0.785 0.133 181.9);
+  --primary-foreground: oklch(0.126 0.01 241.8);
+  --secondary: oklch(0.201 0.024 236.8);
+  --secondary-foreground: oklch(0.981 0.027 182.4);
+  --muted: oklch(0.201 0.024 236.8);
+  --muted-foreground: oklch(0.711 0.035 256.8);
+  --accent: oklch(0.291 0.04 222.6);
+  --accent-foreground: oklch(0.981 0.027 182.4);
+  --destructive: oklch(0.658 0.229 21.6);
+  --destructive-foreground: oklch(0.981 0.027 182.4);
+  --warning: oklch(0.861 0.173 91.9);
+  --warning-foreground: oklch(0.126 0.01 241.8);
+  --border: oklch(0.864 0.169 171.3 / 14%);
+  --input: oklch(0.864 0.169 171.3 / 22%);
+  --ring: oklch(0.864 0.169 171.3);
+  --chart-1: oklch(0.864 0.169 171.3);
+  --chart-2: oklch(0.785 0.133 181.9);
+  --chart-3: oklch(0.861 0.173 91.9);
+  --chart-4: oklch(0.658 0.229 21.6);
+  --chart-5: oklch(0.711 0.035 256.8);
+  --sidebar: oklch(0.167 0.019 237.7);
+  --sidebar-foreground: oklch(0.981 0.027 182.4);
+  --sidebar-primary: oklch(0.864 0.169 171.3);
+  --sidebar-primary-foreground: oklch(0.126 0.01 241.8);
+  --sidebar-accent: oklch(0.201 0.024 236.8);
+  --sidebar-accent-foreground: oklch(0.981 0.027 182.4);
+  --sidebar-border: oklch(0.864 0.169 171.3 / 14%);
+  --sidebar-ring: oklch(0.864 0.169 171.3);
+  --gradient-primary: linear-gradient(90deg, var(--primary), var(--primary-glow));
+  --shadow-glow: 0 0 0 1px oklch(0.864 0.169 171.3 / 30%), 0 12px 40px -12px oklch(0.864 0.169 171.3 / 55%);
+  --shadow-alert: 0 0 0 1px oklch(0.658 0.229 21.6 / 60%), 0 0 60px -10px oklch(0.658 0.229 21.6 / 70%);
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  ::selection {
+    background: oklch(0.864 0.169 171.3 / 30%);
+  }
+}
+
+@utility text-gradient-primary {
+  background-image: var(--gradient-primary);
+  background-clip: text;
+  color: transparent;
+}
+
+@utility panel {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+@utility glow-primary {
+  box-shadow: var(--shadow-glow);
+}
+
+@utility glow-alert {
+  box-shadow: var(--shadow-alert);
+}
+
+@utility label-mono {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, oklch(0.864 0.169 171.3 / 5%) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0.864 0.169 171.3 / 5%) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+@utility bg-halo {
+  background-image: radial-gradient(60% 50% at 70% 30%, oklch(0.864 0.169 171.3 / 12%), transparent 70%);
+}
+
+@keyframes alert-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+@utility animate-alert {
+  animation: alert-pulse 1.1s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

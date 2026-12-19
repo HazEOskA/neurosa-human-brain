@@ -21,7 +21,12 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "connect": "node --import tsx apps/neurosa-connect/src/cli.ts",
-    "smoke:deployment": "node --import tsx tests/e2e/deployment-smoke.ts"
+    "smoke:deployment": "node --import tsx tests/e2e/deployment-smoke.ts",
+    "start": "node scripts/one.mjs",
+    "test:one": "node --test scripts/one.test.mjs",
+    "test:archive": "python scripts/tests/test_context_archive.py",
+    "test:benchmark": "node --import tsx --test benchmarks/n8/*.test.mjs",
+    "build:vercel": "npm --prefix ui run build:web && node scripts/prepare-vercel.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.2",

@@ -31,6 +31,33 @@ NeurOSA przechowuje dokumenty i ich rewizje w SQLite. Wraz z kontekstem agent ot
 
 ## Szybki start
 
+### NeurOSA One — N8 (Memory Bridge i trwałe klienty MCP)
+
+Pobierz kod, zainstaluj Node.js 24+ (npm w zestawie) i w katalogu zawierającym `package.json` uruchom:
+
+```bash
+npm start
+```
+
+Launcher instaluje zamrożone zależności, uruchamia lokalny Brain API i otwiera stronę główną pod adresem `http://127.0.0.1:5178/`. Wybierz **Importuj historię AI** lub **Prompt do AI**. Skopiuj jednorazowy kod `PAIR` z terminala, wklej historię lub wybierz JSON/MD/TXT, sprawdź podgląd i potwierdź zapis. Kontekst z zapisanych dokumentów można przygotować, skopiować lub pobrać i wkleić ręcznie do innego modelu. Nie potrzeba klucza dostawcy AI ani MCP. Parser strukturalny obsługuje `mapping`, `chat_messages`, `messages` oraz neutralne `events`; pozostałe formaty JSON zapisuj jako surowe źródło. Główna gałąź ChatGPT wynika z `current_node`; alternatywne wiadomości zostają zachowane i oznaczone. Brak lub błąd tej ścieżki daje `UNKNOWN`, bez domyślania się chronologii. Nie ma automatycznego dostępu do kont modeli. Limit pojedynczego importu: 2 MiB źródła, 20 dokumentów, 128 KiB treści na dokument. Nie obcinamy danych; większe źródła podziel. Podgląd nie zapisuje danych i wiąże potwierdzenie z bieżącym dokumentem i rewizją źródła. Konflikt 409 wymaga nowego podglądu; nie nadpisujemy równoległej korekty automatycznie. Import częściowy raportuje zaakceptowane dokumenty, a ponowienie identycznych danych jest deduplikowane. Potwierdzenie lokalnego importu obejmuje odczyt dokumentu z API i sprawdzenie hash.
+
+Pamięć osobista w projekcie `personal` przechowywana jest w `brain.db` pod `%LOCALAPPDATA%/NeurOSA-One-v1` (Windows) lub `~/.neurosa-one-v1` (Linux/macOS). `NEUROSA_DATA_DIR` pozwala wskazać inny bezwzględny katalog bazy, a `NEUROSA_STATE_DIR` osobny prywatny katalog konfiguracji. Brain API używa stałego portu `8644`; `NEUROSA_API_PORT` wybiera go przy pierwszym uruchomieniu profilu. Dane, token operatora, granty i ścieżki konfiguracji MCP pozostają po restarcie. Cofnięty grant nie odradza się przy uruchomieniu. Domyślny czytnik ma profil `n8-history`, jawny projekt i tryb `HISTORY`; nie otrzymuje zapisu ani STOP/resume. Status testu MCP w panelu potwierdza adapter, nie sesję konkretnego modelu. Kod PAIR i RESUME pozostają jednorazowymi kodami terminala.
+
+Przykład Windows PowerShell, przed pierwszym startem:
+
+```powershell
+$env:NEUROSA_DATA_DIR = 'D:\OsaTechGPT\data\NeurOSA-N8'
+$env:NEUROSA_STATE_DIR = Join-Path $env:LOCALAPPDATA 'NeurOSA-One-v1'
+$env:NEUROSA_API_PORT = '8644'
+npm start
+```
+
+Katalog danych i port są zapisane w prywatnym `runtime.json`. Sprzeczna konfiguracja zatrzymuje start, aby nie podłączyć klienta do innej bazy po cichu. Zmiana istniejącego profilu wymaga zachowania bazy i świadomego uzgodnienia konfiguracji; nie jest automatyczną migracją. Baza nie jest szyfrowana przez NeurOSA. Ochrona dostępu opiera się na uprawnieniach lokalnego konta i prywatnym katalogu. Zrób kopię bazy po zamknięciu aplikacji. Nie zapisuj sekretów. Importy to źródła/historyczne obserwacje, **nie zatwierdzone fakty CURRENT/ACTIONABLE**. Animacja mózgu jest dekoracyjna; osobny graf przeglądarkowy przedstawia rekordy IndexedDB i nie jest widokiem wspólnej SQLite. Zablokowany katalog `running.lock` po awarii wymaga weryfikacji, że poprzedni proces i Brain API zakończyły pracę, zanim operator ręcznie usunie blokadę. Nie usuwaj blokady aktywnego procesu. Kontrakt ścieżek, grantów i polecenia testów: [N8 lokalnie i web](ui/N8.md).
+
+Oryginalny tryb demonstracyjny N7: `npm start -- --demo` (osobna, tymczasowa baza `demo-a`, tylko fikcyjne dane). Do testów bez przeglądarki: `npm start -- --no-open`. Samo przygotowanie zależności: `npm start -- --install-only`. Opcjonalnie `--port=5189` dla innego portu loopback. Na Linux pierwsza instalacja może wymagać Python 3, make i kompilatora C++. Nie opublikowano pakietu npm `neurosa`; `npx neurosa start` nie jest obecnie obsługiwane. Brak automatycznej migracji istniejących baz i pamięci przeglądarkowej. [Instrukcja N6 / demo](ui/N6.md).
+
+### Istniejący tryb silnika / CLI
+
 W katalogu głównym repozytorium uruchom poniższe polecenia. Potrzebujesz **Node.js 24+** i **pnpm** w wersji wskazanej w [package.json](package.json). Pierwszy przykład działa lokalnie bez klucza API, modelu i konta w chmurze.
 
 ```bash
@@ -67,7 +94,7 @@ pnpm exec vitest run tests/integration/natural-memory-recall.test.ts
 [Przykłady wyszukiwania](tests/integration/natural-memory-recall.test.ts) · [Odtwarzanie rewizji](tests/integration/recall-revision-replay.test.ts)
 
 > [!IMPORTANT]
-> `sourceCurrent` opisuje aktualność rewizji dokumentu. Starszy szkic może nadal pojawić się w wynikach po wykluczeniu klienta. Tryby `HISTORY`, `CURRENT` i `ACTIONABLE` są częścią osobnej wersji rozwojowej. Gałąź `main` nie wymusza tych ograniczeń.
+> `sourceCurrent` opisuje aktualność rewizji dokumentu. Starszy szkic może nadal pojawić się w wynikach po wykluczeniu klienta. Tryby `HISTORY`, `CURRENT` i `ACTIONABLE` oraz uprawnienia projektu opisano w dokumentacji N4–N6. Sam identyfikator projektu nie stanowi granicy autoryzacji.
 
 <a id="connect"></a>
 

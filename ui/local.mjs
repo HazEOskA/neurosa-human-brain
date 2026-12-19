@@ -1,0 +1,286 @@
+import { seedDemo } from "./starter/demo.mjs";
+import { assertPrivateDirectory, openPersonal, openRuntimeState, stateDirectory } from "./starter/private-data.mjs";
+import { memoryBridge } from "./starter/memory-bridge.mjs";
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { createInterface } from "node:readline";
+import { agents } from "./starter/agents.mjs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createServer } from "vite";
+import { createRequire } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+const backend = resolve(fileURLToPath(new URL(".", import.meta.url)), process.argv[2] || "..");
+const openBrowser = process.argv.includes("--open");
+const personal = process.argv.includes("--personal");
+const port = Number(process.argv.find(arg => arg.startsWith("--port="))?.slice(7) ?? 5178);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error("Invalid port");
+const manifest = pathToFileURL(join(backend, "package.json"));
+const { tsImport } = createRequire(manifest)("tsx/esm/api");
+const { NeurosaConnect } = await tsImport("./packages/neurosa-connect/src/index.ts", manifest.href);
+const { connectTools } = await tsImport("./packages/neurosa-connect/src/tools.ts", manifest.href);
+const secret = () => randomBytes(24).toString("hex");
+const dir = await mkdtemp(join(tmpdir(), personal ? "neurosa-session-" : "neurosa-demo-"));
+let persistent;
+let runtime;
+let child;
+let vite;
+let closing = false;
+// npm, terminal and launcher can forward the same signal more than once.
+// Keep handlers installed until the backend exits and private files are removed.
+process.on("exit", () => {
+  try {
+    if (child && child.exitCode === null && child.signalCode === null) child.kill();
+  } catch { /* best-effort fallback; normal shutdown waits below */ }
+  try {
+    rmSync(dir, { recursive: true, force: true });
+    if (persistent && (!child || child.exitCode !== null || child.signalCode !== null)) rmSync(persistent.lock, { recursive: true, force: true });
+  } catch { /* asynchronous shutdown reports cleanup errors */ }
+});
+function exited(proc, ms) {
+  if (proc.exitCode !== null || proc.signalCode !== null) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); resolve(true); };
+    const timer = setTimeout(() => { proc.off("exit", done); resolve(false); }, ms);
+    proc.once("exit", done);
+  });
+}
+async function close(status = 0) {
+  if (closing) return;
+  closing = true;
+  try {
+    await vite?.close();
+    if (child && child.exitCode === null && child.signalCode === null) {
+      if (child.connected) child.send({ close: true }, () => {});
+      else child.kill("SIGTERM");
+      if (!(await exited(child, 5000))) {
+        child.kill("SIGKILL");
+        if (!(await exited(child, 5000))) throw Error("Brain API did not exit");
+      }
+    }
+  } catch {
+    status = 1;
+    console.error("NeurOSA: shutdown incomplete");
+  }
+  try {
+    await rm(dir, { recursive: true, force: true });
+    if (persistent && (!child || child.exitCode !== null || child.signalCode !== null)) await rm(persistent.lock, { recursive: true, force: true });
+  } catch {
+    status = 1;
+    console.error("NeurOSA: private demo directory cleanup failed");
+  }
+  process.exit(status);
+}
+process.on("SIGTERM", () => void close());
+process.on("SIGINT", () => void close());
+process.on("message", (msg) => { if (msg?.close === true) void close(); });
+process.on("disconnect", () => { if (!closing) void close(); });
+try {
+await assertPrivateDirectory(dir, true);
+if (personal) {
+  persistent = await openPersonal();
+  runtime = await openRuntimeState(stateDirectory(), persistent.path, { port: process.env.NEUROSA_API_PORT });
+}
+else await seedDemo(dir, manifest, tsImport);
+const token = runtime?.operatorToken ?? secret(),
+  second = secret(),
+  projectId = personal ? "personal" : "demo-a";
+const origin = "http://127.0.0.1:" + port;
+const registry = runtime?.registry ?? join(dir, "agents");
+if (!runtime) await mkdir(registry, { mode: 0o700 });
+const credentialPath = join(dir, "credentials.json");
+const account = (agentId, token, projectId, scopes) => ({
+  agentId,
+  token,
+  scopes,
+  projectAccess: [{ projectId, read: true, write: scopes.includes("memory:write") }],
+});
+const read = ["brain:read", "memory:read"];
+await writeFile(
+  credentialPath,
+  JSON.stringify([
+    account("operator-localny", token, projectId, [
+      ...read,
+      "memory:write",
+      "human:stop",
+      "human:resume",
+    ]),
+    ...(!personal ? [account("control", second, "demo-b", [...read, "memory:write"])] : []),
+  ]),
+  { flag: "wx", mode: 0o600 },
+);
+child = spawn(process.execPath, ["--import", "tsx", "apps/brain-api/src/server.ts"], {
+  cwd: backend,
+  env: {
+    PATH: process.env.PATH,
+    ...(process.platform === "win32" ? { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP } : {}),
+    NEUROSA_LOCAL_AGENT_DIR: registry,
+    NEUROSA_LOCAL_AGENT_PROJECT: projectId,
+    NEUROSA_DATABASE_PATH: persistent?.path ?? join(dir, "demo.db"),
+    NEUROSA_API_PORT: String(runtime?.apiPort ?? 0),
+    NEUROSA_CREDENTIALS_FILE: credentialPath,
+  },
+  stdio: ["ignore", "pipe", "inherit", "ipc"],
+});
+let base;
+for await (const line of createInterface({ input: child.stdout })) {
+  const url = line.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+  if (url) {
+    base = url + "/api/v1/";
+    break;
+  }
+}
+if (!base) throw Error("Brain API unavailable");
+async function api(path, body, key = secret(), access = token) {
+  const r = await fetch(base + path, {
+    method: body ? "POST" : "GET",
+    headers: {
+      authorization: "Bearer " + access,
+      "content-type": "application/json",
+      "idempotency-key": key,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(4000),
+    redirect: "error",
+  });
+  if (!r.ok) throw Object.assign(Error(), { status: r.status });
+  return r.json();
+}
+if (!personal) await api(
+  "brain/remember",
+  { projectId: "demo-b", title: "Control", content: "ForeignMarker" },
+  secret(),
+  second,
+);
+const { starterConfig, handle } = await agents(runtime?.clients ?? dir, registry, backend, base, projectId, { persistent: personal });
+let pairing = secret(),
+  session = "",
+  expires = 0,
+  resume = secret();
+const client = new NeurosaConnect({
+  baseUrl: new URL(base).origin,
+  token,
+  brainId: "OsaBrain",
+  provider: "osa",
+  timeoutMs: 4000,
+});
+const state = () => client.projectState(projectId);
+const { parseConversationExport } = await tsImport("./packages/neurosa-ingest/src/conversation-export.ts", manifest.href);
+const memory = memoryBridge({ api, state, projectId, personal, parser: parseConversationExport });
+async function bridge(req, res, next) {
+  if (!req.url.startsWith("/bridge/")) return next();
+  res.setHeader("Content-Type", "application/json");
+  res.setHeader("Cache-Control", "no-store");
+  const send = (status, value = {}) => {
+    res.statusCode = status;
+    res.end(JSON.stringify(value));
+  };
+  if (
+    req.headers.host !== origin.slice(7) ||
+    req.headers.origin !== origin ||
+    req.method !== "POST" ||
+    req.headers["x-neurosa"] !== "local" ||
+    req.headers["content-type"] !== "application/json"
+  )
+    return send(403);
+  try {
+    const paired = () => Date.now() < expires && session && req.headers.cookie?.split("; ").includes("n3=" + session);
+    if (req.url !== "/bridge/pair" && !paired()) return send(401);
+    const chunks = [];
+    let size = 0;
+    const max = ["/bridge/memory/preview", "/bridge/memory/import"].includes(req.url) ? 13 * 1024 * 1024 : 64000;
+    for await (const part of req) {
+      const chunk = Buffer.from(part);
+      size += chunk.length;
+      if (size > max) return send(413);
+      chunks.push(chunk);
+    }
+    let b;
+    try { b = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { return send(400); }
+    if (!b || typeof b !== "object" || Array.isArray(b)) return send(400);
+    if (req.url === "/bridge/pair") {
+      if (!pairing || b.code !== pairing) return send(403);
+      pairing = "";
+      session = secret();
+      expires = Date.now() + 3600000;
+      res.setHeader(
+        "Set-Cookie",
+        "n3=" + session + "; Path=/bridge/; HttpOnly; SameSite=Strict; Max-Age=3600",
+      );
+      return send(200, await state());
+    }
+    if (!paired()) return send(401);
+    if (req.url.startsWith("/bridge/memory/")) return send(200, await memory(req.url.slice("/bridge/memory/".length), b));
+    if (req.url.startsWith("/bridge/agents/"))
+      return send(200, await handle(req.url.slice("/bridge/agents/".length), b));
+    if (req.url === "/bridge/contract") return send(200, { projectId, tools: connectTools() });
+    if (req.url === "/bridge/state") return send(200, await state());
+    if (req.url === "/bridge/read") {
+      const result = await client.recall(b.query, 12000, { projectId, mode: "HISTORY" });
+      return send(200, { text: result.text });
+    }
+    if (req.url === "/bridge/write") {
+      if (typeof b.key !== "string" || !/^[-a-f0-9]{36}$/.test(b.key)) return send(400);
+      const saved = await client.remember({
+        projectId,
+        title: b.title,
+        content: b.content,
+        kind: "observation",
+        idempotencyKey: b.key,
+      });
+      return send(200, { id: saved.document.documentId, revision: saved.document.revision });
+    }
+    if (req.url === "/bridge/stop") {
+      if (b.key !== undefined && (typeof b.key !== "string" || !/^[-a-f0-9]{36}$/.test(b.key)))
+        return send(400);
+      return send(200, await client.stopProject(projectId, "Console STOP", b.key ?? secret()));
+    }
+    if (req.url === "/bridge/resume") {
+      if (b.code !== resume) return send(403);
+      const result = await client.resumeProject(projectId, b.epoch, "Operator confirmed", secret());
+      resume = secret();
+      console.log("RESUME", resume);
+      return send(200, result);
+    }
+    return send(404);
+  } catch (e) {
+    send(e.status || 503);
+  }
+}
+process.env.VITE_N3 = "1";
+process.env.VITE_N3_INSTANCE = personal ? "personal-v1" : secret();
+process.env.VITE_N3_PROJECT = projectId;
+process.env.VITE_N3_PERSONAL = personal ? "1" : "0";
+vite = await createServer({
+  plugins: [
+    {
+      name: "local-bridge",
+      enforce: "pre",
+      configureServer(s) {
+        s.middlewares.use(bridge);
+      },
+    },
+  ],
+  server: {
+    host: "127.0.0.1",
+    port,
+    strictPort: true,
+    cors: false,
+    open: openBrowser ? (personal ? "/" : "/konsola?tab=pamiec") : false,
+  },
+});
+await vite.listen();
+if (vite.httpServer.address().address !== "127.0.0.1" || vite.httpServer.address().port !== port)
+  throw Error("Loopback required");
+console.log("BRAIN_API", new URL(base).origin);
+if (runtime) console.log("PRIVATE_STATE", runtime.directory);
+console.log("STARTER_MCP", starterConfig ?? "REVOKED");
+console.log("OPEN", origin + (personal ? "/" : "/konsola?tab=pamiec"));
+console.log("PAIR", pairing);
+console.log("RESUME", resume);
+} catch (error) {
+  console.error("NeurOSA One: startup failed: " + (error instanceof Error ? error.message : "UNKNOWN"));
+  await close(1);
+}

@@ -8,7 +8,10 @@ export default tseslint.config(
       "**/node_modules/**",
       "**/dist/**",
       "**/.next/**",
+      ".vercel/**",
       "coverage",
+      "ui/**",
+      "scripts/*.mjs",
       "*.config.*",
       "apps/*/*.config.*",
     ],
@@ -23,6 +26,14 @@ export default tseslint.config(
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/consistent-type-imports": "error",
+    },
+  },
+  {
+    ...tseslint.configs.disableTypeChecked,
+    files: ["benchmarks/n8/*.mjs"],
+    languageOptions: {
+      parserOptions: { projectService: false },
+      globals: { process: "readonly", console: "readonly", URL: "readonly" },
     },
   },
 );

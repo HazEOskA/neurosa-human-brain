@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {emptyState,audit} from './src/lib/neurosa.ts';
+import {prepareBrowserContext,importBrowserContext,exportBrowserContext,listBrowserContext} from './src/lib/browser-context.ts';
+const s={provider:'Gemini',format:'raw',filename:'',raw:'  synthetic context ąęść\n'};
+const p=await prepareBrowserContext(s);
+await assert.rejects(importBrowserContext(emptyState(),s,'now'),/409/);
+const b={...s,confirm:true,previewId:p.previewId};
+const r=await importBrowserContext(emptyState(),b,'now');
+assert.equal(r.state.neurons[0].content,s.raw);assert.equal(r.state.decisions.length,0);assert.equal(r.state.synapses.length,0);
+const id=r.state.neurons[0].id;assert.equal((await audit(r.state)).statuses[id],'PASS');
+assert.equal(listBrowserContext(r.state).total,1);
+assert.equal((await importBrowserContext(r.state,b,'now')).state,r.state);
+assert((await exportBrowserContext(r.state,[id])).text.includes('synthetic context'));
+await assert.rejects(importBrowserContext({...r.state,halted:true},b,'now'),/423/);
+await assert.rejects(importBrowserContext(r.state,{...b,raw:'changed'},'now'),/409/);
+await assert.rejects(exportBrowserContext({...r.state,neurons:[{...r.state.neurons[0],content:'wrong'}]},[id]),/409/);
+await assert.rejects(prepareBrowserContext({...s,raw:'a'.repeat(131073)}),/413/);
+console.log('PASS browser context confirmation, exact bytes, dedup, proofs, export, STOP, tamper, bounds');

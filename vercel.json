@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nitro",
+  "installCommand": "npm --prefix ui ci --ignore-scripts --legacy-peer-deps",
+  "buildCommand": "npm --prefix ui test && npm --prefix ui exec -- tsc --noEmit --project ui/tsconfig.json && npm run build:vercel",
+  "git": {
+    "deploymentEnabled": {
+      "feat/n8-final-consolidation": false
+    }
+  }
+}

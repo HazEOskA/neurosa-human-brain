@@ -1,3 +1,4 @@
+import { managedReader } from "./managed.js";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
@@ -79,8 +80,19 @@ const repository = new SqliteRuntimeRepository(databasePath);
 const runtime = new NeurosaRuntime(repository);
 runtime.load(compilation.ir);
 
+const managedDir = process.env.NEUROSA_LOCAL_AGENT_DIR;
+const managedProject = process.env.NEUROSA_LOCAL_AGENT_PROJECT ?? "demo-a";
+if (
+  managedDir &&
+  (!["demo-a", "personal"].includes(managedProject) ||
+    listen.host !== "127.0.0.1" ||
+    listen.allowRemote ||
+    credentials.some((c) => c.agentId.startsWith("agent-")))
+)
+  throw Error("Local agent registry requires isolated loopback and reserved agent IDs");
 const server = new BrainApiServer(runtime, repository, {
   credentials,
+  ...(managedDir ? { managedCredential: managedReader(managedDir, managedProject) } : {}),
   allowedOrigins: (process.env.NEUROSA_ALLOWED_ORIGINS ?? "")
     .split(",")
     .map((origin) => origin.trim())
@@ -133,3 +145,11 @@ process.once("SIGINT", () => {
 process.once("SIGTERM", () => {
   void close().then(() => process.exit(0));
 });
+
+if (process.send) {
+  process.on("message", (msg) => {
+    if (msg && typeof msg === "object" && "close" in msg && msg.close === true)
+      void close().then(() => process.exit(0));
+  });
+  process.once("disconnect", () => void close().then(() => process.exit(0)));
+}
