@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -67,7 +67,12 @@ function launcherFixture(install = false) {
     import { appendFileSync } from "node:fs";
     let input = "";
     for await (const chunk of process.stdin) input += chunk;
-    appendFileSync(process.env.N8_INSTALL_INPUT, JSON.stringify({ args: process.argv.slice(2), input }) + "\\n");
+    appendFileSync(process.env.N8_INSTALL_INPUT, JSON.stringify({ fixture: "N8_SYNTHETIC_NPM_V1", scriptUrl: import.meta.url, args: process.argv.slice(2), input }) + "\\n");
+  `);
+  if (install) put("forbidden/npm-cli.js", `
+    import { writeFileSync } from "node:fs";
+    writeFileSync(new URL("./executed.txt", import.meta.url), "N8_FORBIDDEN_NPM_EXECUTED");
+    throw Error("N8_FORBIDDEN_NPM_EXECUTED");
   `);
   // This parent-only preloader delivers Node's existing signal event on all
   // platforms. On Windows ChildProcess.kill(SIGINT) is not a terminal Ctrl+C.
@@ -104,13 +109,38 @@ function launcherFixture(install = false) {
   return dir;
 }
 
-function launchFixture(dir, install = false) {
+function fixtureEnvironment(dir, inherited = process.env) {
+  // Windows passes only the first lexicographic spelling of each env key.
+  // Remove stale spellings of fixture-owned keys before adding our values.
+  const env = Object.fromEntries(Object.entries(inherited).filter(([key]) => !["npm_execpath", "n8_install_input"].includes(key.toLowerCase())));
+  return { ...env, npm_execpath: join(dir, "npm-cli.js"), N8_INSTALL_INPUT: join(dir, "installer-input.jsonl") };
+}
+
+test("fixture overrides remove only case variants of its two environment keys", () => {
+  const inherited = {
+    NPM_EXECPATH: "upper-old-npm", npm_execpath: "lower-old-npm", Npm_ExecPath: "mixed-old-npm",
+    N8_INSTALL_INPUT: "upper-old-input", n8_install_input: "lower-old-input",
+    PATH: "keep-upper-path", Path: "keep-mixed-path", UNRELATED: "keep-value",
+  };
+  const before = { ...inherited };
+  const dir = join(tmpdir(), "neurosa-env-case-fixture");
+  const env = fixtureEnvironment(dir, inherited);
+  assert.deepEqual(Object.keys(env).filter(key => key.toLowerCase() === "npm_execpath"), ["npm_execpath"]);
+  assert.deepEqual(Object.keys(env).filter(key => key.toLowerCase() === "n8_install_input"), ["N8_INSTALL_INPUT"]);
+  assert.equal(env.npm_execpath, join(dir, "npm-cli.js"));
+  assert.equal(env.N8_INSTALL_INPUT, join(dir, "installer-input.jsonl"));
+  assert.deepEqual(Object.fromEntries(Object.entries(env).filter(([key]) => !["npm_execpath", "N8_INSTALL_INPUT"].includes(key))),
+    { PATH: inherited.PATH, Path: inherited.Path, UNRELATED: inherited.UNRELATED });
+  assert.deepEqual(inherited, before);
+});
+
+function launchFixture(dir, install = false, inherited = process.env) {
   const child = spawn(process.execPath, [
     ...(!install ? ["--import", pathToFileURL(join(dir, "signal-control.mjs")).href] : []),
     join(dir, "scripts/one.mjs"), "--no-open", ...(install ? ["--install-only"] : []),
   ], {
     cwd: dir,
-    env: { ...process.env, npm_execpath: join(dir, "npm-cli.js"), N8_INSTALL_INPUT: join(dir, "installer-input.jsonl") },
+    env: fixtureEnvironment(dir, inherited),
     stdio: ["pipe", "pipe", "pipe", ...(!install ? ["ipc"] : [])],
   });
   const output = { stdout: "", stderr: "" };
@@ -168,16 +198,24 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 
 test("installer still inherits parent input and completes both locked install steps", { timeout: 10000 }, async () => {
   const dir = launcherFixture(true);
-  const run = launchFixture(dir, true);
+  // Even the failing implementation can only reach another synthetic script;
+  // this forced Windows case collision never points at a real package manager.
+  const inherited = { ...process.env, NPM_EXECPATH: join(dir, "forbidden/npm-cli.js"), n8_install_input: join(dir, "forbidden-input.jsonl") };
+  const run = launchFixture(dir, true, inherited);
   try {
     run.child.stdin.end("N8_SYNTHETIC_INSTALLER_INPUT\n");
-    assert.deepEqual(await bounded(run.exit, 6000, "Installer did not complete"), { code: 0, signal: null });
+    assert.deepEqual(await bounded(run.exit, 6000, "Installer did not complete"), { code: 0, signal: null }, JSON.stringify(run.output));
     const entries = readFileSync(join(dir, "installer-input.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
     assert.equal(entries.length, 2);
+    assert.deepEqual(entries.map(entry => entry.fixture), ["N8_SYNTHETIC_NPM_V1", "N8_SYNTHETIC_NPM_V1"]);
+    assert.deepEqual(entries.map(entry => entry.scriptUrl), [pathToFileURL(join(dir, "npm-cli.js")).href, pathToFileURL(join(dir, "npm-cli.js")).href]);
     assert.equal(entries[0].input, "N8_SYNTHETIC_INSTALLER_INPUT\n");
+    assert.equal(entries[1].input, "");
     assert.deepEqual(entries[0].args, installPlan("11.7.0")[0].args);
     assert.deepEqual(entries[1].args, installPlan("11.7.0")[1].args);
     assert.equal(run.output.stdout.includes("N8_UI_READY"), false);
+    assert.equal(existsSync(join(dir, "forbidden/executed.txt")), false);
+    assert.equal(existsSync(join(dir, "forbidden-input.jsonl")), false);
   } finally {
     if (run.child.exitCode === null && run.child.signalCode === null) {
       run.child.kill("SIGKILL");
