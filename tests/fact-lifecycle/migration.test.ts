@@ -1,6 +1,7 @@
 import Database from "better-sqlite3";
 import { MIGRATION_1_SQL, MIGRATION_2_SQL, SqliteRuntimeRepository } from "@neurosa/storage";
 import { temporary } from "./fixture";
+import { MIGRATION_4_SQL } from "../../packages/neurosa-storage/src/migration-4";
 function legacy(path: string, version: number) {
   const db = new Database(path);
   try {
@@ -13,6 +14,7 @@ function legacy(path: string, version: number) {
       db.exec(
         "CREATE TABLE operation_receipts(operation_key TEXT PRIMARY KEY,receipt_json TEXT NOT NULL)",
       );
+    if (version >= 4) db.exec(MIGRATION_4_SQL);
     for (let i = 1; i <= version; i++)
       db.prepare("INSERT INTO schema_migrations VALUES(?, 'old')").run(i);
     if (version >= 3) db.exec("INSERT INTO operation_receipts VALUES('legacy','{}')");
@@ -20,15 +22,15 @@ function legacy(path: string, version: number) {
     db.close();
   }
 }
-it.each([0, 1, 2, 3])("migration from v%i", async (version) => {
+it.each([0, 1, 2, 3, 4])("migration from v%i", async (version) => {
   await temporary(async (path) => {
     legacy(path, version);
     const repo = new SqliteRuntimeRepository(path);
     try {
       repo.initialize();
-      expect(repo.getSchemaVersion()).toBe(4);
+      expect(repo.getSchemaVersion()).toBe(5);
       expect(repo.lifecycleStore.rows()).toEqual([]);
-      if (version === 3) expect(repo.getReceipt("legacy")).toEqual({});
+      if (version >= 3) expect(repo.getReceipt("legacy")).toEqual({});
     } finally {
       repo.close();
     }
@@ -40,7 +42,7 @@ it("repeat migration", () => {
   try {
     r.initialize();
     r.initialize();
-    expect(r.getSchemaVersion()).toBe(4);
+    expect(r.getSchemaVersion()).toBe(5);
     expect(r.lifecycleStore.rows()).toEqual([]);
   } finally {
     r.close();
@@ -48,10 +50,10 @@ it("repeat migration", () => {
 });
 it("reject future schema", () =>
   temporary((path) => {
-    legacy(path, 5);
+    legacy(path, 6);
     const r = new SqliteRuntimeRepository(path);
     try {
-      expect(() => r.initialize()).toThrow(/migracji 5/);
+      expect(() => r.initialize()).toThrow(/migracji 6/);
     } finally {
       r.close();
     }
