@@ -21,3 +21,4 @@ ui/.lovable/
 __pycache__/
 *.py[cod]
 .vercel/
+.neurosa-docker/

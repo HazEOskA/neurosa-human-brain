@@ -12,6 +12,7 @@
     "module": "ESNext",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["vite/client", "vitest/globals"],
+    "typeRoots": ["./node_modules/@types", "./node_modules"],
 
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
@@ -30,7 +31,10 @@
     "exactOptionalPropertyTypes": true,
     "noUncheckedSideEffectImports": true,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@neurosa/brain-visualization": ["../packages/neurosa-brain-visualization/src/index.ts"],
+      "@react-three/drei": ["./node_modules/@react-three/drei"],
+      "@react-three/fiber": ["./node_modules/@react-three/fiber"]
     }
   }
 }

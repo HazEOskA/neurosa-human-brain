@@ -13,8 +13,8 @@ describe("polski interfejs Żywego Mózgu", () => {
     );
     for (const phrase of [
       "Żywy mózg agentów",
-      "Adres lokalnego API",
-      "Token lokalny",
+      "Adres Brain API",
+      "Token operatora",
       "Połącz",
       "Rozłącz",
       "Uruchom test mózgu",

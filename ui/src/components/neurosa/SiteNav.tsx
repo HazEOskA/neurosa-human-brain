@@ -7,6 +7,7 @@ import { Logo } from "./Logo";
 const GITHUB_URL = "https://github.com/search?q=Neurosa+human+brain&type=repositories";
 
 const LINKS = [
+  { href: "/mozg", label: "Mózg 3D" },
   { href: "/#memory-bridge", label: "Memory Bridge" },
   { href: "#jak-dziala", label: "Jak działa" },
   { href: "#integracje", label: "Integracje" },
@@ -18,7 +19,12 @@ export function SiteNav() {
   const linkClass = "text-sm text-muted-foreground transition-colors hover:text-primary";
 
   const documentation = (
-    <Link to="/konsola" search={{ tab: "export" }} className={linkClass} onClick={() => setOpen(false)}>
+    <Link
+      to="/konsola"
+      search={{ tab: "export" }}
+      className={linkClass}
+      onClick={() => setOpen(false)}
+    >
       Dokumentacja <ArrowUpRight className="inline size-3.5" aria-hidden />
     </Link>
   );
@@ -29,7 +35,10 @@ export function SiteNav() {
         <Link to="/" aria-label="NeurOSA — strona główna" className="shrink-0">
           <Logo />
         </Link>
-        <nav className="ml-10 hidden flex-1 items-center justify-center gap-7 md:flex" aria-label="Główna">
+        <nav
+          className="ml-5 hidden flex-1 items-center justify-center gap-4 lg:flex"
+          aria-label="Główna"
+        >
           {LINKS.map((l) => (
             <a key={l.href} href={l.href} className={linkClass}>
               {l.label}
@@ -50,7 +59,7 @@ export function SiteNav() {
         </a>
         <button
           type="button"
-          className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+          className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
           aria-label={open ? "Zamknij menu" : "Otwórz menu"}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
@@ -59,7 +68,10 @@ export function SiteNav() {
         </button>
       </div>
       {open ? (
-        <nav className="grid gap-5 border-t border-border bg-background px-4 py-6 md:hidden" aria-label="Mobilna">
+        <nav
+          className="grid gap-5 border-t border-border bg-background px-4 py-6 lg:hidden"
+          aria-label="Mobilna"
+        >
           {LINKS.map((l) => (
             <a key={l.href} href={l.href} className={linkClass} onClick={() => setOpen(false)}>
               {l.label}

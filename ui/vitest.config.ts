@@ -11,6 +11,13 @@ export default defineConfig({
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
   },
   resolve: {
-    alias: { "@": path.resolve(__dirname, "./src") },
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+      "@neurosa/brain-visualization": path.resolve(
+        __dirname,
+        "../packages/neurosa-brain-visualization/src/index.ts",
+      ),
+    },
+    dedupe: ["react", "react-dom", "three", "@react-three/fiber", "@react-three/drei"],
   },
 });

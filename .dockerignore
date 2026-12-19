@@ -6,6 +6,7 @@
 **/.env*
 **/*.db*
 .neurosa
+.neurosa-docker
 .recovery
 .pnpm-*
 coverage
