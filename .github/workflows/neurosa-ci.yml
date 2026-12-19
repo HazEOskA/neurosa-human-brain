@@ -29,6 +29,8 @@ jobs:
         run: npm install --global pnpm@11.7.0
       - name: Zainstaluj zamrożone zależności
         run: pnpm install --frozen-lockfile
+      - name: Zainstaluj zamrożone zależności konsoli i testów runtime
+        run: npm --prefix ui ci --ignore-scripts --legacy-peer-deps
       - name: Weryfikacja kodu i rzeczywistego procesu
         shell: bash
         run: |
@@ -41,12 +43,27 @@ jobs:
             pnpm lint
             pnpm typecheck
             pnpm test
+            node --test scripts/*.test.mjs
+            node --test ui/starter/tests/*.test.mjs
+            pnpm test:archive
+            pnpm test:benchmark
             pnpm check
             pnpm compile
             pnpm build
             pnpm smoke
             git diff --exit-code
           } 2>&1 | tee /tmp/neurosa-evidence/quality.log
+      - name: Konsola N8 — testy i build
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            npm --prefix ui test
+            (cd ui && npx tsc --noEmit)
+            npm --prefix ui run build
+            npm run build:vercel
+            git diff --exit-code
+          } 2>&1 | tee /tmp/neurosa-evidence/ui.log
       - name: Zachowaj dowody
         if: always()
         uses: actions/upload-artifact@v4

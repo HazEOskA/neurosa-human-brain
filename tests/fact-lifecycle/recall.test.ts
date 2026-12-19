@@ -22,7 +22,7 @@ test("A04 lexical fallback", ({ lab }) => {
   pair(lab);
   onlyDraft(lab.k.context("Jakie następne działania obejmują DemoFirm follow-up?").text);
 });
-test("A05 short query bypasses event filter", ({ lab }) => {
+test("A05 short and long queries exclude automatic provenance records", ({ lab }) => {
   lab.k.write("chatgpt", {
     title: "DemoFirm",
     content: JSON.stringify({
@@ -31,8 +31,42 @@ test("A05 short query bypasses event filter", ({ lab }) => {
       note: "DemoFirm archiwum",
     }),
   });
-  expect(lab.k.context("DemoFirm").references).toHaveLength(1);
+  expect(lab.k.context("DemoFirm").references).toHaveLength(0);
   expect(lab.k.context("DemoFirm archiwum dodatkowy termin").references).toHaveLength(0);
+});
+test("A09 automatic core pins do not reintroduce audit events", ({ lab }) => {
+  const saved = lab.k.write("chatgpt", {
+    title: "Pinned audit",
+    pinned: true,
+    content: JSON.stringify({
+      schema: "osa.memory_event.v1",
+      kind: "VERIFIED_RUNTIME",
+      note: "DemoFirm audit record",
+    }),
+  }).document;
+  expect(lab.k.context("DemoFirm").references).toHaveLength(0);
+  // Filtering automatic context never removes the canonical record.
+  expect(lab.db.loadDocument(saved.documentId)?.content).toBe(saved.content);
+  expect(
+    lab.k.context("DemoFirm", 12000, 10, {
+      documentId: saved.documentId,
+      revision: 1,
+    }).references,
+  ).toHaveLength(1);
+});
+test("A10 excluded candidates do not consume the recall limit", ({ lab }) => {
+  const source = lab.k.write("chatgpt", {
+    title: "Source",
+    content: "Canaryneedle " + "additional content ".repeat(100),
+  }).document;
+  for (let index = 0; index < 30; index++)
+    lab.k.write("chatgpt", {
+      title: "Canaryneedle",
+      content: JSON.stringify({ schema: "osa.memory_event.v1", kind: "CHAT_PROVENANCE" }),
+    });
+  expect(lab.k.context("Canaryneedle", 12000, 1).references).toEqual([
+    expect.objectContaining({ documentId: source.documentId }),
+  ]);
 });
 test("A06 pinned draft outside search", ({ lab }) => {
   pair(lab, true);

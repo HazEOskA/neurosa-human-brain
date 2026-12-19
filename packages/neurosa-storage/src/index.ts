@@ -1,4 +1,5 @@
 import { MIGRATION_4_SQL } from "./migration-4";
+import { MIGRATION_5_SQL } from "./migration-5";
 import { SqlLifecycleStore } from "./lifecycle";
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
@@ -36,7 +37,7 @@ import {
 } from "@neurosa/runtime-domain";
 import Database from "better-sqlite3";
 
-export const LATEST_SCHEMA_VERSION = 4;
+export const LATEST_SCHEMA_VERSION = 5;
 
 type DatabaseRow = Record<string, unknown>;
 
@@ -400,6 +401,7 @@ export class SqliteRuntimeRepository
     `,
       );
     if (current < 4) this.applyMigration(4, MIGRATION_4_SQL);
+    if (current < 5) this.applyMigration(5, MIGRATION_5_SQL);
   }
 
   getSchemaVersion(): number {
@@ -1030,10 +1032,14 @@ export class SqliteRuntimeRepository
     const bindTag = this.database.prepare(
       "INSERT INTO document_tags(document_id, tag_id) VALUES (?, ?)",
     );
+    const boundTagIds = new Set<string>();
     for (const tag of document.tags) {
       const tagId = tag.toLowerCase();
+      // Repeated mentions share one relation; preserve the original source text.
+      if (boundTagIds.has(tagId)) continue;
       insertTag.run(tagId, tag);
       bindTag.run(document.documentId, tagId);
+      boundTagIds.add(tagId);
     }
 
     this.database
@@ -1044,16 +1050,20 @@ export class SqliteRuntimeRepository
         link_id, source_document_id, target_reference, target_document_id, alias, created_at
       ) VALUES (?, ?, ?, ?, ?, ?)`,
     );
+    const insertedLinkIds = new Set<string>();
     for (const link of document.links) {
+      const linkId = stableId(document.documentId, link.target, link.alias ?? "");
+      if (insertedLinkIds.has(linkId)) continue;
       const targetId = this.findTargetDocumentId(link.target);
       insertLink.run(
-        stableId(document.documentId, link.target, link.alias ?? ""),
+        linkId,
         document.documentId,
         link.target,
         targetId,
         link.alias,
         document.updatedAt,
       );
+      insertedLinkIds.add(linkId);
     }
 
     this.database.prepare("DELETE FROM attachments WHERE document_id = ?").run(document.documentId);

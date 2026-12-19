@@ -18,6 +18,8 @@ export interface MemoryWrite {
   readonly source?: KnowledgeSource;
   readonly idempotencyKey?: string;
   readonly expectedRevision?: number;
+  /** Bind an import preview to its source target; null asserts the source is new. */
+  readonly expectedSourceDocumentId?: string | null;
 }
 
 export interface AgentSession {

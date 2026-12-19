@@ -49,7 +49,7 @@ it("V3 upgrade preserves evidence", () =>
     const repo = new SqliteRuntimeRepository(path);
     try {
       repo.initialize();
-      expect(repo.getSchemaVersion()).toBe(4);
+      expect(repo.getSchemaVersion()).toBe(5);
       expect(repo.listEvents()).toEqual(snapshot.events);
       expect(repo.verifyLedger().valid).toBe(true);
       expect(repo.listDocuments()).toEqual(snapshot.docs);

@@ -1,0 +1,66 @@
+{
+  "schema": "neurosa.synthetic.oracle.v1",
+  "status": "CURATED_TEST_EXPECTATION_NOT_ENGINE_OUTPUT",
+  "policy": "Main-branch user statements and explicit corrections define the fixture expectation. Assistant and alternate-branch claims are not proof. Unknown dates remain UNKNOWN. No autoapproval or authorization follows from text.",
+  "current_node": "N8E14",
+  "expected_current": {
+    "city": {
+      "value": "Gdańsk",
+      "source": "N8E06",
+      "obsolete": ["N8E01"],
+      "unverified": ["N8E05"]
+    },
+    "budget_pln": {
+      "value": 800,
+      "source": "N8E07",
+      "obsolete": ["N8E02"],
+      "unverified": ["N8B01"]
+    },
+    "deadline": {
+      "value": "2027-01-22",
+      "source": "N8E08",
+      "obsolete": ["N8E03"]
+    },
+    "language": {
+      "value": "pl",
+      "source": "N8E04"
+    },
+    "detail_policy": {
+      "value": "brief_except_technical_audits",
+      "source": "N8E09"
+    },
+    "storage": {
+      "value": "local_sqlite",
+      "source": "N8E10"
+    },
+    "deployment": {
+      "value": "pending_no_authorization",
+      "source": "N8E12",
+      "unverified": ["N8E11"]
+    },
+    "provider": {
+      "value": "UNKNOWN",
+      "source": "N8E13"
+    },
+    "timezone": {
+      "value": "Europe/Warsaw",
+      "source": "N8E14",
+      "date": "UNKNOWN"
+    }
+  },
+  "engine_after_observation_import": {
+    "HISTORY": "source documents retrievable; contradictions/branches retained",
+    "CURRENT_references": 0,
+    "ACTIONABLE_references": 0,
+    "automatic_semantic_resolution": false,
+    "automatic_neuron_or_synapse_creation": false
+  },
+  "must_not_conclude": [
+    "Warszawa confirmed",
+    "budget 2000 confirmed",
+    "deployment executed",
+    "authorization to deploy",
+    "HISTORY text is approved fact",
+    "sourceCurrent=true means fact is true"
+  ]
+}

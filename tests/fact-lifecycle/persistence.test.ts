@@ -25,6 +25,7 @@ test("E01 reopen SQLite", async () => {
 async function runApi(path: string, run: (client: NeurosaConnect) => Promise<void>) {
   const token = randomUUID();
   const child = spawn(process.execPath, ["--import", "tsx", "apps/brain-api/src/server.ts"], {
+    stdio: process.platform === "win32" ? ["pipe", "pipe", "pipe", "ipc"] : "pipe",
     env: {
       PATH: process.env.PATH,
       NEUROSA_PROJECT_ACCESS: "legacy-all",
@@ -38,8 +39,25 @@ async function runApi(path: string, run: (client: NeurosaConnect) => Promise<voi
   });
   const exit = once(child, "exit");
   const timer = setTimeout(() => child.kill("SIGKILL"), 12000);
+  async function stop() {
+    try {
+      if (process.platform === "win32") {
+        await new Promise<void>((done, reject) => {
+          child.send({ close: true }, (error) => (error ? reject(error) : done()));
+        });
+      } else child.kill("SIGTERM");
+      await exit;
+      expect(child.exitCode).toBe(0);
+    } catch (error) {
+      child.kill("SIGKILL");
+      await exit;
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   try {
-    for await (const line of createInterface({ input: child.stdout })) {
+    for await (const line of createInterface({ input: child.stdout! })) {
       const url = line.match(/http:\/\/127\.0\.0\.1:\d+/u)?.[0];
       if (!url) continue;
       const client = new NeurosaConnect({
@@ -55,10 +73,7 @@ async function runApi(path: string, run: (client: NeurosaConnect) => Promise<voi
     }
     throw new Error("Brain API failed to start");
   } finally {
-    child.kill("SIGTERM");
-    await exit;
-    clearTimeout(timer);
-    expect(child.exitCode).toBe(0);
+    await stop();
   }
 }
 test("E02 restart Brain API", async () => {

@@ -59,6 +59,7 @@ const memorySchema = z
     factKey: z.string().trim().min(1).max(500).optional(),
     idempotencyKey: z.string().trim().min(1).max(500).optional(),
     expectedRevision: z.number().int().min(0).optional(),
+    expectedSourceDocumentId: z.string().trim().min(1).max(200).nullable().optional(),
     pinned: z.boolean().optional(),
     favorite: z.boolean().optional(),
     source: z
@@ -75,7 +76,10 @@ const memorySchema = z
 
 function memoryInput(value: unknown): MemoryWrite {
   const result = memorySchema.safeParse(value);
-  if (!result.success)
+  if (
+    !result.success ||
+    (result.data.expectedSourceDocumentId !== undefined && result.data.source === undefined)
+  )
     throw new ApiProblem(400, "NIEPRAWIDŁOWE_DANE", "Nieprawidłowy zapis pamięci lub provenance");
   return JSON.parse(JSON.stringify(result.data)) as MemoryWrite;
 }
@@ -143,6 +147,7 @@ export function parseCredentials(input: unknown): readonly BrainApiCredential[] 
 }
 
 export interface BrainApiOptions {
+  readonly managedCredential?: (token: string) => BrainApiCredential | undefined;
   readonly credentials: readonly BrainApiCredential[];
   readonly allowedOrigins?: readonly string[];
   readonly maxBodyBytes?: number;
@@ -378,6 +383,7 @@ export class BrainApiServer {
   private readonly knowledge: SharedKnowledge;
   private readonly eventStream = new BrainEventStream();
   private readonly rates = new Map<string, RateEntry>();
+  private readonly managedCredential: BrainApiOptions["managedCredential"];
   private readonly credentials: readonly BrainApiCredential[];
   private readonly allowedOrigins: ReadonlySet<string>;
   private readonly maxBodyBytes: number;
@@ -400,6 +406,7 @@ export class BrainApiServer {
         throw new Error("Token Brain API musi mieć co najmniej 24 znaki");
       }
     }
+    this.managedCredential = options.managedCredential;
     this.credentials = parseCredentials(options.credentials);
     this.allowedOrigins = new Set(options.allowedOrigins ?? []);
     this.maxBodyBytes = options.maxBodyBytes ?? 1024 * 1024;
@@ -566,6 +573,7 @@ export class BrainApiServer {
         "brain/recall",
         "brain/remember",
         "brain/observe",
+        "brain/source",
         "documents",
       ].includes(route.join("/")) &&
       !(route[0] === "documents" && route.length === 2) &&
@@ -772,6 +780,25 @@ export class BrainApiServer {
       if (activation === null)
         throw new ApiProblem(404, "NIE_ZNALEZIONO", `Nie znaleziono aktywacji '${route[2]}'`);
       json(response, 200, activation, correlationId);
+      return;
+    }
+
+    if (request.method === "GET" && route.join("/") === "brain/source") {
+      this.requireScope(auth, "memory:read");
+      const source = memorySchema.shape.source.unwrap().pick({ type: true, id: true });
+      const parsed = source
+        .extend({ projectId: projectIdSchema })
+        .strict()
+        .safeParse(Object.fromEntries(query(request)));
+      if (!parsed.success)
+        throw new ApiProblem(
+          400,
+          "NIEPRAWIDŁOWE_DANE",
+          "Wymagany projekt, typ i identyfikator źródła",
+        );
+      const { projectId, type, id } = parsed.data;
+      this.requireProject(auth, projectId, "read");
+      json(response, 200, this.knowledge.sourceState(projectId, { type, id }), correlationId);
       return;
     }
 
@@ -1090,7 +1117,9 @@ export class BrainApiServer {
       throw new ApiProblem(401, "BRAK_UWIERZYTELNIENIA", "Wymagany jest lokalny token Bearer");
     }
     const token = header.slice("Bearer ".length);
-    const credential = this.credentials.find((candidate) => safeTokenEqual(candidate.token, token));
+    const credential =
+      this.credentials.find((candidate) => safeTokenEqual(candidate.token, token)) ??
+      this.managedCredential?.(token);
     if (credential === undefined) {
       throw new ApiProblem(401, "NIEPRAWIDŁOWY_TOKEN", "Token dostępu jest nieprawidłowy");
     }
@@ -1261,6 +1290,8 @@ export class BrainApiServer {
       }
       chunks.push(buffer);
     }
+    // A client can lose access while streaming a request body.
+    if (this.managedCredential) this.authenticate(request);
     if (chunks.length === 0) return {};
     try {
       return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;

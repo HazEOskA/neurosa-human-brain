@@ -11,3 +11,13 @@ coverage/
 *.db
 *.db-shm
 *.db-wal
+
+# Local-only credentials and private Lovable project metadata
+.env
+.env.*
+ui/.lovable/
+
+# Local Python importer/test caches
+__pycache__/
+*.py[cod]
+.vercel/

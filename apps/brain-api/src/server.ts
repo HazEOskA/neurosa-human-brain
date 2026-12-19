@@ -1,3 +1,4 @@
+import { managedReader } from "./managed.js";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
@@ -79,8 +80,19 @@ const repository = new SqliteRuntimeRepository(databasePath);
 const runtime = new NeurosaRuntime(repository);
 runtime.load(compilation.ir);
 
+const managedDir = process.env.NEUROSA_LOCAL_AGENT_DIR;
+const managedProject = process.env.NEUROSA_LOCAL_AGENT_PROJECT ?? "demo-a";
+if (
+  managedDir &&
+  (!["demo-a", "personal"].includes(managedProject) ||
+    listen.host !== "127.0.0.1" ||
+    listen.allowRemote ||
+    credentials.some((c) => c.agentId.startsWith("agent-")))
+)
+  throw Error("Local agent registry requires isolated loopback and reserved agent IDs");
 const server = new BrainApiServer(runtime, repository, {
   credentials,
+  ...(managedDir ? { managedCredential: managedReader(managedDir, managedProject) } : {}),
   allowedOrigins: (process.env.NEUROSA_ALLOWED_ORIGINS ?? "")
     .split(",")
     .map((origin) => origin.trim())
@@ -119,17 +131,36 @@ if (stagingSmokeProject) {
     .catch(() => console.error("NEUROSA_STAGING_LIVE_MEMORY_E2E FAIL"));
 }
 
-let closing = false;
-async function close(): Promise<void> {
-  if (closing) return;
-  closing = true;
-  await server.close();
-  runtime.close();
+let closing: Promise<void> | undefined;
+function close(): Promise<void> {
+  if (closing) return closing;
+  closing = (async () => {
+    let status = 0;
+    try {
+      await server.close();
+      runtime.close();
+    } catch {
+      status = 1;
+      console.error("NeurOSA: Brain API shutdown incomplete");
+    }
+    // Every signal and IPC request shares this same drain barrier. Do not exit
+    // early on a repeated close or race pending native work with process.exit.
+    process.exitCode = status;
+    if (process.connected) process.disconnect?.();
+  })();
+  return closing;
 }
 
-process.once("SIGINT", () => {
-  void close().then(() => process.exit(0));
+process.on("SIGINT", () => {
+  void close();
 });
-process.once("SIGTERM", () => {
-  void close().then(() => process.exit(0));
+process.on("SIGTERM", () => {
+  void close();
 });
+
+if (process.send) {
+  process.on("message", (msg) => {
+    if (msg && typeof msg === "object" && "close" in msg && msg.close === true) void close();
+  });
+  process.once("disconnect", () => void close());
+}

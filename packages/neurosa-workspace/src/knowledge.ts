@@ -9,6 +9,7 @@ import {
   type BrainDocument,
   type DocumentSearchResult,
   type KnowledgeRepository,
+  type KnowledgeSource,
   type MemoryWrite,
 } from "@neurosa/document-domain";
 import { canonicalJson, HashChainLedger } from "@neurosa/event-ledger";
@@ -61,6 +62,31 @@ export class SharedKnowledge {
     for (const [id, project] of result)
       if (this.repository.getDocumentMemory(id)?.projectId !== project) result.delete(id);
     return result;
+  }
+
+  /** Read an import's current canonical target, including dedup/split and local edits. */
+  sourceState(projectId: string, source: Pick<KnowledgeSource, "type" | "id">) {
+    const owners = this.owners();
+    const checkpoint = this.repository.getImport(
+      knowledgeHash([this.brainId, projectId, source.type, source.id]),
+    );
+    const document =
+      checkpoint === null ? null : this.repository.loadDocument(checkpoint.documentId);
+    if (
+      checkpoint !== null &&
+      (checkpoint.source.type !== source.type ||
+        checkpoint.source.id !== source.id ||
+        document === null ||
+        owners.get(document.documentId) !== projectId)
+    )
+      throw new OwnershipDenied();
+    return {
+      projectId,
+      source,
+      documentId: document?.documentId ?? null,
+      revision: document?.revision ?? 0,
+      contentHash: document?.contentHash ?? null,
+    };
   }
 
   private guarded<T>(operation: () => T): T {
@@ -151,6 +177,8 @@ export class SharedKnowledge {
     return this.guarded(() => {
       const projectId = input.projectId ?? "shared";
       requireRunning(this.repository, this.brainId, projectId);
+      if (input.expectedSourceDocumentId !== undefined && input.source === undefined)
+        throw new KnowledgeConflict("Warunek powiązania źródła wymaga source");
       if (input.sessionId !== undefined) {
         const session = this.session(input.sessionId, agentId);
         if (session.status !== "OPEN" || session.projectId !== projectId)
@@ -211,6 +239,13 @@ export class SharedKnowledge {
           : this.workspace.getDocument(currentId);
       if (current && this.owners().get(current.documentId) !== projectId)
         throw new OwnershipDenied();
+      // Revisions are local to a document. A shared import may split to another
+      // document at revision 1, so a preview must also bind the source target.
+      if (
+        input.expectedSourceDocumentId !== undefined &&
+        input.expectedSourceDocumentId !== (checkpoint?.documentId ?? null)
+      )
+        throw new KnowledgeConflict("Zmieniono powiązanie źródła od podglądu", current?.revision);
       const contentHash = createHash("sha256").update(input.content).digest("hex");
       if (current?.deletedAt != null)
         throw new KnowledgeConflict(
@@ -455,8 +490,26 @@ export class SharedKnowledge {
     limit: number,
     allowedIds?: readonly string[],
   ): readonly DocumentSearchResult[] {
+    // Apply the source policy before SQLite ranks/limits candidates. Filtering
+    // only the long-query fallback leaked audit records for short queries and
+    // allowed excluded records to displace an eligible source at a small limit.
+    const allowed = allowedIds === undefined ? undefined : new Set(allowedIds);
+    const eligible = new Set(
+      this.repository
+        .listDocuments()
+        .filter(
+          (document) =>
+            (!allowed || allowed.has(document.documentId)) && this.sourceForRecall(document),
+        )
+        .map((document) => document.documentId),
+    );
+    if (!eligible.size) return [];
     const search = (term: string, n: number) =>
-      this.repository.searchDocuments(term, n, allowedIds);
+      this.repository
+        .searchDocuments(term, n, [...eligible])
+        .filter(
+          (hit) => eligible.has(hit.document.documentId) && this.sourceForRecall(hit.document),
+        );
     const words = [...new Set(query.toLocaleLowerCase("pl").match(/[\p{L}\p{N}]{3,}/gu) ?? [])];
     if (words.length === 0) return [];
     if (words.length <= 3 && /^[\p{L}\p{N}\\s]+$/u.test(query)) return search(query, limit);
@@ -602,7 +655,12 @@ export class SharedKnowledge {
         // and a matching digest, including for explicitly requested snapshots.
         const seen = new Set<string>();
         for (const e of [...events].reverse()) {
-          if (e.eventType !== "MEMORY_WRITTEN" && e.eventType !== "SOURCE_LINKED") continue;
+          if (
+            e.eventType !== "MEMORY_WRITTEN" &&
+            e.eventType !== "SOURCE_LINKED" &&
+            e.eventType !== "DOCUMENT_UPDATED"
+          )
+            continue;
           const v = e.payload as {
             brainId: string;
             projectId: string;
@@ -790,7 +848,10 @@ export class SharedKnowledge {
         throw new OwnershipDenied();
       const pinned = this.repository
         .listDocuments()
-        .filter((doc) => doc.pinned && (!allowed || allowed.has(doc.documentId)));
+        .filter(
+          (doc) =>
+            doc.pinned && (!allowed || allowed.has(doc.documentId)) && this.sourceForRecall(doc),
+        );
       const memories = this.recallCandidates(query, limit, allowedIds).filter(
         (h) => !allowed || allowed.has(h.document.documentId),
       );

@@ -14,3 +14,7 @@ docs
 **/*credentials*.json
 **/*.pem
 **/*.key
+
+# The API image deliberately remains API-only.
+ui
+scripts

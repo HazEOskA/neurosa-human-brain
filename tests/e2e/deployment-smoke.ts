@@ -39,7 +39,7 @@ export async function deploymentSmoke(mode: "process" | "docker", image = "neuro
     }
     if (child && child.exitCode === null && child.signalCode === null) {
       const current = child;
-      await new Promise<void>((done, reject) => {
+      const exited = new Promise<void>((done, reject) => {
         const timer = setTimeout(() => {
           current.kill("SIGKILL");
           reject(new Error("Proces nie zakończył się w limicie czasu"));
@@ -52,8 +52,20 @@ export async function deploymentSmoke(mode: "process" | "docker", image = "neuro
             );
           else done();
         });
-        current.kill(crash ? "SIGKILL" : "SIGTERM");
       });
+      const requested =
+        !crash && process.platform === "win32"
+          ? new Promise<void>((done, reject) => {
+              current.send({ close: true }, (error) => (error ? reject(error) : done()));
+            })
+          : Promise.resolve(current.kill(crash ? "SIGKILL" : "SIGTERM"));
+      try {
+        await Promise.all([exited, requested]);
+      } catch (error) {
+        current.kill("SIGKILL");
+        await exited.catch(() => {});
+        throw error;
+      }
     }
     child = undefined;
   }
@@ -98,7 +110,10 @@ export async function deploymentSmoke(mode: "process" | "docker", image = "neuro
           NEUROSA_DATABASE_PATH: join(dir, "brain.db"),
           NEUROSA_BRAIN_SOURCE: "examples/minimal-brain/brain.nsa",
         },
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio:
+          process.platform === "win32"
+            ? ["ignore", "pipe", "pipe", "ipc"]
+            : ["ignore", "pipe", "pipe"],
       });
       const current = child;
       let startup = "";

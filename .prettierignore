@@ -1,0 +1,6 @@
+# The console retains its own formatting rules and lockfile.
+ui/
+# Standalone launcher uses Node built-in tests; no TS workspace project.
+scripts/*.mjs
+# Benchmark bytes are shared with the runtime/browser corpus and hash evidence.
+benchmarks/n8/fixtures/
