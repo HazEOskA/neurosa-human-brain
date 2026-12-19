@@ -54,7 +54,9 @@ export function installPlan(pnpmVersion) {
 
 function run(command, args, cwd, env = process.env, graceful = false) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd, env, stdio: graceful ? ["inherit", "inherit", "inherit", "ipc"] : "inherit", shell: false });
+    // UI input comes from the browser; an idle inherited pipe can stall Windows startup.
+    // Keep installer stdin and parent signal handling unchanged.
+    const child = spawn(command, args, { cwd, env, stdio: graceful ? ["ignore", "inherit", "inherit", "ipc"] : "inherit", shell: false });
     const signal = (name) => {
       if (graceful && child.connected) child.send({ close: true }, () => {});
       else if (!graceful) child.kill(name);
