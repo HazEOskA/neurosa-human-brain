@@ -43,7 +43,8 @@ async function close() {
   closing = true;
   server.closeAllConnections();
   await new Promise(ok => server.close(ok));
-  process.exit(0);
+  process.exitCode = 0;
+  if (process.connected) process.disconnect();
 }
 process.on("message", message => { if (message?.close === true) void close(); });
 process.on("disconnect", () => { void close(); });

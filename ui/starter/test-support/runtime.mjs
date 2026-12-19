@@ -19,15 +19,27 @@ export async function startRuntime(dir, options = {}) {
     env: { ...process.env, NEUROSA_DATA_DIR: join(dir, "data"), NEUROSA_STATE_DIR: join(dir, "control"), NEUROSA_API_PORT: String(apiPort) },
     stdio: ["ignore", "pipe", "pipe", "ipc"],
   });
-  let output = "", errors = "";
+  let output = "", errors = "", backendPid;
+  child.on("message", message => { if (message?.type === "neurosa:backend" && Number.isInteger(message.pid)) backendPid = message.pid; });
   child.stdout.on("data", b => { output += b; });
   child.stderr.on("data", b => { errors += b; });
-  const close = () => new Promise((resolve, reject) => {
-    if (child.exitCode !== null) return child.exitCode === 0 ? resolve() : reject(Error("Runtime exit " + child.exitCode));
-    const timeout = setTimeout(() => { child.kill(); reject(Error("Runtime shutdown timeout")); }, 15000);
-    child.once("exit", code => { clearTimeout(timeout); code === 0 ? resolve() : reject(Error("Runtime shutdown exit " + code)); });
-    if (child.connected) child.send({ close: true }); else child.kill();
-  });
+  const redactedErrors = () => errors.replace(/\b[a-f0-9]{48}\b/gi, "[REDACTED]").slice(-16000);
+  const completed = new Promise(resolve => child.once("close", (code, signal) => resolve({ code, signal })));
+  let closePromise;
+  const close = () => {
+    if (closePromise) return closePromise;
+    closePromise = new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => { child.kill(); reject(Error("Runtime shutdown timeout: " + redactedErrors())); }, 15000);
+      completed.then(({ code, signal }) => {
+        clearTimeout(timeout);
+        code === 0 && signal === null ? resolve() : reject(Error(`Runtime shutdown exit ${code}, signal ${signal}: ${redactedErrors()}`));
+      });
+      if (child.exitCode === null && child.signalCode === null) {
+        if (child.connected) child.send({ close: true }, () => {}); else child.kill();
+      }
+    });
+    return closePromise;
+  };
   try {
     await new Promise((resolve, reject) => {
       const done = error => { clearTimeout(deadline); clearInterval(timer); error ? reject(error) : resolve(); };
@@ -63,7 +75,7 @@ export async function startRuntime(dir, options = {}) {
       if (op === "pair" && response.ok) cookie = response.headers.get("set-cookie").split(";")[0];
       return { status: response.status, body: await response.json() };
     };
-    return { api, bridge, close, origin, apiPort, config, configPath, control, env, pair, reader: env ? new ReadOnlyBrain(configFromEnv(env)) : null };
+    return { api, bridge, close, origin, apiPort, config, configPath, control, env, pair, process: child, backendPid, reader: env ? new ReadOnlyBrain(configFromEnv(env)) : null };
   } catch (error) { await close().catch(() => {}); throw error; }
 }
 

@@ -28,6 +28,12 @@ let runtime;
 let child;
 let vite;
 let closing = false;
+let closePromise;
+let exitStatus = 0;
+let finishStartup;
+const startupFinished = new Promise(resolve => { finishStartup = resolve; });
+const startupCancelled = new Error("Shutdown requested during startup");
+const keepStarting = () => { if (closing) throw startupCancelled; };
 // npm, terminal and launcher can forward the same signal more than once.
 // Keep handlers installed until the backend exits and private files are removed.
 process.on("exit", () => {
@@ -47,31 +53,49 @@ function exited(proc, ms) {
     proc.once("exit", done);
   });
 }
-async function close(status = 0) {
-  if (closing) return;
+function close(status = 0) {
+  if (status !== 0) exitStatus = 1;
+  if (closePromise) return closePromise;
   closing = true;
-  try {
-    await vite?.close();
-    if (child && child.exitCode === null && child.signalCode === null) {
-      if (child.connected) child.send({ close: true }, () => {});
-      else child.kill("SIGTERM");
-      if (!(await exited(child, 5000))) {
-        child.kill("SIGKILL");
-        if (!(await exited(child, 5000))) throw Error("Brain API did not exit");
-      }
+  closePromise = (async () => {
+    // A close arriving during async setup must not remove data/locks before
+    // setup has either handed over its resources or stopped at a checkpoint.
+    await startupFinished;
+    try { await vite?.close(); }
+    catch {
+      exitStatus = 1;
+      console.error("NeurOSA: UI shutdown incomplete");
     }
-  } catch {
-    status = 1;
-    console.error("NeurOSA: shutdown incomplete");
-  }
-  try {
-    await rm(dir, { recursive: true, force: true });
-    if (persistent && (!child || child.exitCode !== null || child.signalCode !== null)) await rm(persistent.lock, { recursive: true, force: true });
-  } catch {
-    status = 1;
-    console.error("NeurOSA: private demo directory cleanup failed");
-  }
-  process.exit(status);
+    try {
+      if (child && child.exitCode === null && child.signalCode === null) {
+        if (child.connected) child.send({ close: true }, () => {});
+        else child.kill("SIGTERM");
+        if (!(await exited(child, 5000))) {
+          child.kill("SIGKILL");
+          if (!(await exited(child, 5000))) throw Error("Brain API did not exit");
+        }
+      }
+      if (child && (child.exitCode !== 0 || child.signalCode !== null)) {
+        exitStatus = 1;
+        console.error(`NeurOSA: Brain API shutdown failed (code=${child.exitCode}, signal=${child.signalCode})`);
+      }
+    } catch {
+      exitStatus = 1;
+      console.error("NeurOSA: Brain API shutdown incomplete");
+    }
+    try {
+      await rm(dir, { recursive: true, force: true });
+      if (persistent && (!child || child.exitCode !== null || child.signalCode !== null)) await rm(persistent.lock, { recursive: true, force: true });
+    } catch {
+      exitStatus = 1;
+      console.error("NeurOSA: private demo directory cleanup failed");
+    }
+    // Let pending native/Vite/fetch work drain. Immediate process.exit can race
+    // Node's Windows task scheduler; disconnect only after API/SQLite cleanup.
+    process.exitCode = exitStatus;
+    if (process.connected) process.disconnect();
+  })();
+  return closePromise;
 }
 process.on("SIGTERM", () => void close());
 process.on("SIGINT", () => void close());
@@ -79,11 +103,14 @@ process.on("message", (msg) => { if (msg?.close === true) void close(); });
 process.on("disconnect", () => { if (!closing) void close(); });
 try {
 await assertPrivateDirectory(dir, true);
+keepStarting();
 if (personal) {
   persistent = await openPersonal();
+  keepStarting();
   runtime = await openRuntimeState(stateDirectory(), persistent.path, { port: process.env.NEUROSA_API_PORT });
 }
 else await seedDemo(dir, manifest, tsImport);
+keepStarting();
 const token = runtime?.operatorToken ?? secret(),
   second = secret(),
   projectId = personal ? "personal" : "demo-a";
@@ -111,6 +138,7 @@ await writeFile(
   ]),
   { flag: "wx", mode: 0o600 },
 );
+keepStarting();
 child = spawn(process.execPath, ["--import", "tsx", "apps/brain-api/src/server.ts"], {
   cwd: backend,
   env: {
@@ -124,6 +152,14 @@ child = spawn(process.execPath, ["--import", "tsx", "apps/brain-api/src/server.t
   },
   stdio: ["ignore", "pipe", "inherit", "ipc"],
 });
+// Parent IPC is local operator/process supervision, never an agent capability.
+if (process.connected) process.send({ type: "neurosa:backend", pid: child.pid }, () => {});
+child.once("exit", (code, signal) => {
+  if (!closing) {
+    console.error(`NeurOSA: Brain API exited unexpectedly (code=${code}, signal=${signal})`);
+    void close(1);
+  }
+});
 let base;
 for await (const line of createInterface({ input: child.stdout })) {
   const url = line.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
@@ -133,6 +169,7 @@ for await (const line of createInterface({ input: child.stdout })) {
   }
 }
 if (!base) throw Error("Brain API unavailable");
+keepStarting();
 async function api(path, body, key = secret(), access = token) {
   const r = await fetch(base + path, {
     method: body ? "POST" : "GET",
@@ -155,6 +192,7 @@ if (!personal) await api(
   second,
 );
 const { starterConfig, handle } = await agents(runtime?.clients ?? dir, registry, backend, base, projectId, { persistent: personal });
+keepStarting();
 let pairing = secret(),
   session = "",
   expires = 0,
@@ -168,6 +206,7 @@ const client = new NeurosaConnect({
 });
 const state = () => client.projectState(projectId);
 const { parseConversationExport } = await tsImport("./packages/neurosa-ingest/src/conversation-export.ts", manifest.href);
+keepStarting();
 const memory = memoryBridge({ api, state, projectId, personal, parser: parseConversationExport });
 async function bridge(req, res, next) {
   if (!req.url.startsWith("/bridge/")) return next();
@@ -271,7 +310,9 @@ vite = await createServer({
     open: openBrowser ? (personal ? "/" : "/konsola?tab=pamiec") : false,
   },
 });
+keepStarting();
 await vite.listen();
+keepStarting();
 if (vite.httpServer.address().address !== "127.0.0.1" || vite.httpServer.address().port !== port)
   throw Error("Loopback required");
 console.log("BRAIN_API", new URL(base).origin);
@@ -281,6 +322,10 @@ console.log("OPEN", origin + (personal ? "/" : "/konsola?tab=pamiec"));
 console.log("PAIR", pairing);
 console.log("RESUME", resume);
 } catch (error) {
-  console.error("NeurOSA One: startup failed: " + (error instanceof Error ? error.message : "UNKNOWN"));
-  await close(1);
+  finishStartup();
+  if (error !== startupCancelled) {
+    console.error("NeurOSA One: startup failed: " + (error instanceof Error ? error.message : "UNKNOWN"));
+    await close(1);
+  } else await close();
 }
+finishStartup();
