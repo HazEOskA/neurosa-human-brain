@@ -219,4 +219,4 @@ pnpm smoke:deployment
 
 ## Tools I use
 
-- [Telemetry Tracker](https://telemetry-tracker.com/?ref=ref-fb5af680c668f95384942caa) — open-source error tracking for side projects, self-hostable. *(affiliate link: I earn a commission if you subscribe to a paid plan, at no extra cost to you)*
+- [Telemetry Tracker](https://telemetry-tracker.com/?ref=ref-fb5af680c668f95384942caa) — open-source error tracking for side projects, self-hostable. _(affiliate link: I earn a commission if you subscribe to a paid plan, at no extra cost to you)_
