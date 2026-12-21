@@ -1,0 +1,343 @@
+/* Scoped to the live runtime view; the existing landing and console keep their styles. */
+.living-brain-page {
+  --brain-line: rgba(157, 182, 207, 0.2);
+  --brain-muted: #a7b3c5;
+  min-height: 100vh;
+  color: #f5f8fc;
+  background: radial-gradient(circle at 50% 0, #152337 0, #080c13 55%);
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+.living-brain-page *,
+.living-brain-page *::before,
+.living-brain-page *::after {
+  box-sizing: border-box;
+}
+.living-brain-page a {
+  color: inherit;
+}
+.living-brain-page a:hover {
+  color: #ffcd7d;
+}
+.living-brain-page h2,
+.living-brain-page p {
+  margin: 0;
+}
+.living-brain-page h2 {
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.living-brain-page .brain-runtime-note {
+  margin: 0;
+  border-bottom: 1px solid var(--brain-line);
+  padding: 0.8rem 1.1rem;
+  color: var(--brain-muted);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+.living-brain-page .brain-runtime-note a {
+  text-decoration: underline;
+}
+.living-brain-page .brain-loading {
+  padding: 3rem 1.1rem;
+}
+.living-brain-page .workspace {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  grid-template-rows: auto auto minmax(34rem, 1fr) auto;
+  gap: 0.85rem;
+  padding: 1rem;
+}
+.living-brain-page .panel {
+  min-width: 0;
+  border: 1px solid var(--brain-line);
+  border-radius: 18px;
+  background: rgba(14, 22, 32, 0.9);
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.2);
+}
+.living-brain-page .topbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.4rem;
+}
+.living-brain-page .hive-brand,
+.living-brain-page .hive-nav,
+.living-brain-page .hive-header-right,
+.living-brain-page .hive-github {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.living-brain-page .hive-brand {
+  text-decoration: none;
+}
+.living-brain-page .hive-mark {
+  width: 2.8rem;
+  height: 2.8rem;
+  color: #ffcd7d;
+}
+.living-brain-page .hive-brand-name {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.living-brain-page .hive-brand-name small {
+  display: block;
+  font-size: 0.6rem;
+  letter-spacing: 0.15em;
+  color: var(--brain-muted);
+}
+.living-brain-page .hive-nav {
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+}
+.living-brain-page .hive-nav a[aria-current="page"] {
+  color: #ffcd7d;
+}
+.living-brain-page .hive-github {
+  font-size: 0.78rem;
+}
+.living-brain-page .hive-github svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.living-brain-page .connection {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--brain-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.living-brain-page .connection > span {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: #657383;
+}
+.living-brain-page .connection.połączono > span {
+  background: #6ee7a2;
+  box-shadow: 0 0 14px #6ee7a280;
+}
+.living-brain-page .connection.łączenie > span {
+  background: #ffcd7d;
+}
+.living-brain-page .connection.błąd > span {
+  background: #ff7474;
+}
+.living-brain-page button,
+.living-brain-page input {
+  font: inherit;
+}
+.living-brain-page button {
+  border: 1px solid #ffb4547a;
+  border-radius: 10px;
+  padding: 0.72rem 1rem;
+  color: #f5f8fc;
+  background: #ffb45421;
+  cursor: pointer;
+}
+.living-brain-page button:hover:not(:disabled) {
+  background: #ffb4543d;
+}
+.living-brain-page button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.living-brain-page button.secondary {
+  border-color: var(--brain-line);
+  background: #ffffff0a;
+}
+.living-brain-page input {
+  width: min(23rem, 100%);
+  min-width: 15rem;
+  border: 1px solid var(--brain-line);
+  border-radius: 10px;
+  padding: 0.72rem 0.8rem;
+  color: #f5f8fc;
+  background: #03080ec7;
+}
+.living-brain-page input:focus-visible,
+.living-brain-page button:focus-visible,
+.living-brain-page a:focus-visible {
+  outline: 2px solid #63aeff;
+  outline-offset: 3px;
+}
+.living-brain-page .connection-panel {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.7rem;
+  padding: 0.9rem;
+}
+.living-brain-page .connection-panel label {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--brain-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.living-brain-page .brain-stage {
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(27rem, 1fr);
+  min-width: 0;
+  min-height: 34rem;
+  overflow: hidden;
+}
+.living-brain-page .stage-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+}
+.living-brain-page .eyebrow {
+  color: var(--brain-muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.living-brain-page .metrics,
+.living-brain-page .event-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+.living-brain-page .metrics span,
+.living-brain-page .event-counts span {
+  border: 1px solid var(--brain-line);
+  border-radius: 999px;
+  padding: 0.35rem 0.65rem;
+  color: var(--brain-muted);
+  font-size: 0.72rem;
+}
+.living-brain-page .canvas-shell {
+  position: relative;
+  min-height: 27rem;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+}
+.living-brain-page .canvas-shell canvas {
+  touch-action: none;
+}
+.living-brain-page .empty-state {
+  position: absolute;
+  inset: auto 1rem 1rem;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.85rem;
+  border: 1px solid var(--brain-line);
+  border-radius: 12px;
+  background: #04090ec7;
+  text-align: center;
+  pointer-events: none;
+}
+.living-brain-page .empty-state span {
+  color: var(--brain-muted);
+  font-size: 0.8rem;
+}
+.living-brain-page .inspector {
+  grid-column: 2;
+  grid-row: 3;
+  min-width: 0;
+  padding: 1rem;
+}
+.living-brain-page .inspector h2 {
+  margin: 0.35rem 0 0.7rem;
+  overflow-wrap: anywhere;
+}
+.living-brain-page .inspector p {
+  color: var(--brain-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.living-brain-page .inspector dl {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+.living-brain-page .inspector dl > div {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 1.25fr);
+  gap: 0.65rem;
+  border-bottom: 1px solid var(--brain-line);
+  padding: 0.6rem 0;
+  font-size: 0.85rem;
+}
+.living-brain-page .inspector dt {
+  color: var(--brain-muted);
+}
+.living-brain-page .inspector dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.living-brain-page .event-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+}
+.living-brain-page .event-bar strong {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .living-brain-page .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+  .living-brain-page .brain-stage,
+  .living-brain-page .inspector,
+  .living-brain-page .event-bar,
+  .living-brain-page .connection-panel,
+  .living-brain-page .topbar {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .living-brain-page .event-bar,
+  .living-brain-page .stage-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .living-brain-page .metrics,
+  .living-brain-page .event-counts {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 560px) {
+  .living-brain-page .workspace {
+    padding: 0.55rem;
+  }
+  .living-brain-page .connection-panel label {
+    width: 100%;
+  }
+  .living-brain-page input {
+    width: 100%;
+    min-width: 0;
+  }
+  .living-brain-page .brain-stage {
+    min-height: 29rem;
+  }
+  .living-brain-page .brain-stage {
+    grid-template-rows: auto minmax(22rem, 1fr);
+  }
+  .living-brain-page .canvas-shell {
+    min-height: 22rem;
+  }
+}

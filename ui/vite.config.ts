@@ -6,10 +6,35 @@ import { nitro } from "nitro/vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import tsConfigPaths from "vite-tsconfig-paths";
+import { fileURLToPath } from "node:url";
+
+const sharedResolve = {
+  alias: {
+    "@neurosa/brain-visualization": fileURLToPath(
+      new URL("../packages/neurosa-brain-visualization/src/index.ts", import.meta.url),
+    ),
+  },
+  dedupe: ["react", "react-dom", "three", "@react-three/fiber", "@react-three/drei"],
+};
+const webPreset = process.env["NEUROSA_WEB_TARGET"] === "node-server" ? "node-server" : "vercel";
 
 export default process.env["NEUROSA_WEB_BUILD"] === "1"
   ? defineConfig({
-      plugins: [tsConfigPaths(), tailwindcss(), tanstackStart({ server: { entry: "server" } }), nitro({ preset: "vercel" }), react()],
-      define: { "import.meta.env.VITE_N71_WEB": JSON.stringify("1"), "import.meta.env.VITE_N3_PERSONAL": JSON.stringify("0"), "import.meta.env.VITE_N3": JSON.stringify("0") },
+      plugins: [
+        tsConfigPaths(),
+        tailwindcss(),
+        tanstackStart({ server: { entry: "server" } }),
+        nitro({ preset: webPreset }),
+        react(),
+      ],
+      resolve: sharedResolve,
+      define: {
+        "import.meta.env.VITE_N71_WEB": JSON.stringify("1"),
+        "import.meta.env.VITE_N3_PERSONAL": JSON.stringify("0"),
+        "import.meta.env.VITE_N3": JSON.stringify("0"),
+      },
     })
-  : localConfig({ tanstackStart: { server: { entry: "server" } } });
+  : localConfig({
+      tanstackStart: { server: { entry: "server" } },
+      vite: { resolve: sharedResolve },
+    });

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as KonsolaRouteImport } from './routes/konsola'
+import { Route as MozgRouteImport } from './routes/mozg'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,31 +23,40 @@ const KonsolaRoute = KonsolaRouteImport.update({
   path: '/konsola',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MozgRoute = MozgRouteImport.update({
+  id: '/mozg',
+  path: '/mozg',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/konsola': typeof KonsolaRoute
+  '/mozg': typeof MozgRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/konsola': typeof KonsolaRoute
+  '/mozg': typeof MozgRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/konsola': typeof KonsolaRoute
+  '/mozg': typeof MozgRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/konsola'
+  fullPaths: '/' | '/konsola' | '/mozg'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/konsola'
-  id: '__root__' | '/' | '/konsola'
+  to: '/' | '/konsola' | '/mozg'
+  id: '__root__' | '/' | '/konsola' | '/mozg'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   KonsolaRoute: typeof KonsolaRoute
+  MozgRoute: typeof MozgRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +75,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KonsolaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mozg': {
+      id: '/mozg'
+      path: '/mozg'
+      fullPath: '/mozg'
+      preLoaderRoute: typeof MozgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   KonsolaRoute: KonsolaRoute,
+  MozgRoute: MozgRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

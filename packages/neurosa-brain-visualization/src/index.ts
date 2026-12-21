@@ -126,7 +126,7 @@ function numberField(record: Readonly<Record<string, unknown>>, field: string): 
 
 function impulseFromPayload(payload: unknown): Readonly<Record<string, unknown>> {
   const outer = payloadRecord(payload);
-  return payloadRecord(outer.impulse);
+  return payloadRecord(outer["impulse"]);
 }
 
 function regionCenter(regionId: string, index: number): Vector3Tuple {
@@ -343,7 +343,7 @@ export function applyBrainEvent(
   }
 
   if (event.eventType === "SYNAPSE_FORMED") {
-    const synapse = payloadRecord(payload.synapse);
+    const synapse = payloadRecord(payload["synapse"]);
     const id = stringField(synapse, "id");
     const sourceNeuronId = stringField(synapse, "sourceNeuronId");
     const targetNeuronId = stringField(synapse, "targetNeuronId");
@@ -429,13 +429,13 @@ export function parseSseFrames(input: string): ParsedSseResult {
         sequence,
         eventType: stringField(record, "eventType") ?? eventType,
         activationId:
-          record.activationId === null
+          record["activationId"] === null
             ? null
-            : typeof record.activationId === "string"
-              ? record.activationId
+            : typeof record["activationId"] === "string"
+              ? record["activationId"]
               : null,
         timestamp,
-        payload: record.payload,
+        payload: record["payload"],
       });
     } catch {
       // Uszkodzona ramka nie może tworzyć fikcyjnego zdarzenia wizualizacji.

@@ -7,9 +7,15 @@ const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 export function OsaHiveHeader({
   view,
   connectionStatus,
+  brainHref = "/",
+  bridgeHref = "/memory/contextual-export",
+  consoleHref,
 }: {
   readonly view: View;
   readonly connectionStatus?: string;
+  readonly brainHref?: string;
+  readonly bridgeHref?: string;
+  readonly consoleHref?: string;
 }): ReactNode {
   return (
     <header className="topbar hive-header">
@@ -36,12 +42,13 @@ export function OsaHiveHeader({
         </span>
       </a>
       <nav className="hive-nav" aria-label="Nawigacja NeurOSA i ekosystemu">
-        <a href="/" aria-current={view === "brain" ? "page" : undefined}>
+        <a href={brainHref} aria-current={view === "brain" ? "page" : undefined}>
           Mózg 3D
         </a>
-        <a href="/memory/contextual-export" aria-current={view === "bridge" ? "page" : undefined}>
+        <a href={bridgeHref} aria-current={view === "bridge" ? "page" : undefined}>
           Context Bridge
         </a>
+        {consoleHref && <a href={consoleHref}>Konsola OSA</a>}
         <a href="https://agentworlds.dev" {...external}>
           OSA Proof ↗
         </a>
@@ -54,7 +61,7 @@ export function OsaHiveHeader({
       </nav>
       <div className="hive-header-right">
         {connectionStatus && (
-          <span className={"connection " + connectionStatus}>
+          <span className={"connection " + connectionStatus} data-testid="brain-connection">
             <span />
             {connectionStatus}
           </span>
