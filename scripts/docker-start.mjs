@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertPrivateDirectory } from "../ui/starter/private-data.mjs";
@@ -63,6 +63,7 @@ export async function prepareDockerCredentials(directory) {
     // The parent is private (0700 / protected Windows ACL). The read-only bind
     // needs a readable file for container uid1000, irrespective of the host uid.
     await writeFile(path, JSON.stringify(candidate, null, 2) + "\n", { flag: "wx", mode: 0o644 });
+    if (process.platform !== "win32") await chmod(path, 0o644);
     created = true;
   } catch (error) { if (error.code !== "EEXIST") throw error; }
   const stat = await lstat(path);

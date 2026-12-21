@@ -41,6 +41,22 @@ test("operator is generated once and repeated preparation preserves exact creden
   } finally { await f.close(); }
 });
 
+test("restrictive umask still creates container-readable credentials", { skip: process.platform === "win32" }, async () => {
+  const f = await fixture();
+  const previous = process.umask(0o077);
+  try {
+    const first = await prepareDockerCredentials(f.directory);
+    assert.equal((await stat(f.directory)).mode & 0o777, 0o700);
+    assert.equal((await stat(first.path)).mode & 0o777, 0o644);
+    const second = await prepareDockerCredentials(f.directory);
+    assert.equal(second.created, false);
+    assert.equal(second.credential.token, first.credential.token);
+  } finally {
+    process.umask(previous);
+    await f.close();
+  }
+});
+
 test("invalid existing file is rejected without overwriting bytes", async () => {
   const f = await fixture();
   try {
