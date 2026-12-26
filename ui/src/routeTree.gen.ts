@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as KonsolaRouteImport } from './routes/konsola'
 import { Route as MozgRouteImport } from './routes/mozg'
+import { Route as OdbierzRouteImport } from './routes/odbierz'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +29,44 @@ const MozgRoute = MozgRouteImport.update({
   path: '/mozg',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OdbierzRoute = OdbierzRouteImport.update({
+  id: '/odbierz',
+  path: '/odbierz',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/konsola': typeof KonsolaRoute
   '/mozg': typeof MozgRoute
+  '/odbierz': typeof OdbierzRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/konsola': typeof KonsolaRoute
   '/mozg': typeof MozgRoute
+  '/odbierz': typeof OdbierzRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/konsola': typeof KonsolaRoute
   '/mozg': typeof MozgRoute
+  '/odbierz': typeof OdbierzRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/konsola' | '/mozg'
+  fullPaths: '/' | '/konsola' | '/mozg' | '/odbierz'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/konsola' | '/mozg'
-  id: '__root__' | '/' | '/konsola' | '/mozg'
+  to: '/' | '/konsola' | '/mozg' | '/odbierz'
+  id: '__root__' | '/' | '/konsola' | '/mozg' | '/odbierz'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   KonsolaRoute: typeof KonsolaRoute
   MozgRoute: typeof MozgRoute
+  OdbierzRoute: typeof OdbierzRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +92,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MozgRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/odbierz': {
+      id: '/odbierz'
+      path: '/odbierz'
+      fullPath: '/odbierz'
+      preLoaderRoute: typeof OdbierzRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +106,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   KonsolaRoute: KonsolaRoute,
   MozgRoute: MozgRoute,
+  OdbierzRoute: OdbierzRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
