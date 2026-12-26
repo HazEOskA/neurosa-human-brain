@@ -16,6 +16,7 @@ import { motion } from "motion/react";
 import type { ReactNode } from "react";
 
 import { MemoryBridge } from "@/components/neurosa/MemoryBridge";
+import { PairQr } from "@/components/neurosa/PairQr";
 import { ParticleBrain } from "@/components/neurosa/ParticleBrain";
 import { SessionDemo } from "@/components/neurosa/SessionDemo";
 import { SiteNav } from "@/components/neurosa/SiteNav";
@@ -165,7 +166,10 @@ function Index() {
                 </Link>
               </div>
             </div>
-            <ParticleBrain />
+            <div className="min-w-0">
+              <ParticleBrain />
+              <PairQr />
+            </div>
           </div>
 
           <div className="relative border-y border-border">
