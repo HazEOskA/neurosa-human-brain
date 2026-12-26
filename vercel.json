@@ -5,7 +5,8 @@
   "buildCommand": "npm --prefix ui test && npm --prefix ui exec -- tsc --noEmit --project ui/tsconfig.json && npm run build:vercel",
   "git": {
     "deploymentEnabled": {
-      "feat/n8-final-consolidation": false
+      "feat/n8-final-consolidation": false,
+      "feat/qr-handoff": false
     }
   }
 }
