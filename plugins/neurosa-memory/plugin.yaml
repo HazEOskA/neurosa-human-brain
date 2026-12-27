@@ -1,0 +1,13 @@
+name: neurosa-memory
+version: 0.1.0
+description: Local-first long-term memory for Hermes agents, backed by the NeurOSA Brain API (revisioned SQLite, HTTP on loopback).
+author: HazEOskA
+license: MIT
+requires_hermes: ">=1.0.0"
+requires_env:
+  - NEUROSA_API_TOKEN
+provides_tools:
+  - neurosa_document
+  - neurosa_recall
+  - neurosa_remember
+  - neurosa_status
