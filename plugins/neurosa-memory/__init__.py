@@ -5,10 +5,10 @@ a revisioned document and the next turn starts with a recalled context. The
 brain is served by the local Brain HTTP API (default http://127.0.0.1:8644),
 so the plugin itself stores no data and never talks to a third party.
 
-Configuration uses environment variables only:
+Configuration:
 
   NEUROSA_API_URL    Brain API base URL (default http://127.0.0.1:8644)
-  NEUROSA_API_TOKEN  Brain API operator token (required, min. 24 chars)
+  NEUROSA_API_TOKEN  Brain API operator token (declared requires_env)
   NEUROSA_PROJECT_ID default project for writes (default "personal")
 """
 
@@ -188,13 +188,16 @@ class NeurosaMemoryProvider(MemoryProvider):
     def name(self) -> str:
         return "neurosa"
 
+    def _token(self) -> str:
+        return (os.environ.get("NEUROSA_API_TOKEN") or "").strip()
+
     def is_available(self) -> bool:
-        return bool((os.environ.get("NEUROSA_API_TOKEN") or "").strip())
+        return bool(self._token())
 
     def unavailable_reason(self) -> str:
         if self.is_available():
             return ""
-        return "NEUROSA_API_TOKEN is not set; export a Brain API operator token (at least 24 characters)."
+        return "NEUROSA_API_TOKEN is not set; set it in the profile .env or export it."
 
     def initialize(self, session_id: str, **kwargs: Any) -> None:
         self._session_id = session_id or ""
@@ -226,7 +229,7 @@ class NeurosaMemoryProvider(MemoryProvider):
     # -- recall / sync -----------------------------------------------------
 
     def _api(self) -> BrainApi | None:
-        token = (os.environ.get("NEUROSA_API_TOKEN") or "").strip()
+        token = self._token()
         if not token:
             return None
         base = (os.environ.get("NEUROSA_API_URL") or DEFAULT_API_URL).strip() or DEFAULT_API_URL
