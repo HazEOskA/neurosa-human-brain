@@ -31,16 +31,22 @@ only; there is no telemetry and no external service.
 
 ## Configuration
 
-Export the credentials before starting Hermes:
+Set `NEUROSA_API_TOKEN` in the profile `.env` (or export it before starting
+Hermes); the plugin reads the declared `requires_env` value from its process
+environment:
 
 ```bash
-export NEUROSA_API_URL="http://127.0.0.1:8644"
-export NEUROSA_API_TOKEN="*** at least 24 characters)"
-export NEUROSA_PROJECT_ID="personal"   # optional, default: personal
+# profile .env
+NEUROSA_API_TOKEN=*** at least 24 characters)
+
+# optional
+NEUROSA_API_URL="http://127.0.0.1:8644"   # default
+NEUROSA_PROJECT_ID="personal"             # default
 ```
 
 `NEUROSA_API_TOKEN` is the Brain API operator token, not a Hermes or LLM key.
-The plugin reads it at call time; nothing is written to disk by the plugin.
+The plugin reads it at call time; nothing is written to disk by the plugin
+itself.
 
 ## Install
 
