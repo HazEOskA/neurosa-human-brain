@@ -64,12 +64,12 @@ is merged).
 
 ## Tools
 
-| Tool | What it does |
-| --- | --- |
+| Tool               | What it does                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------- |
 | `neurosa_remember` | Store a fact/decision/project/event/observation; returns document id and revision. |
-| `neurosa_recall` | Search memory and return matching revisions with excerpts and references. |
-| `neurosa_document` | Read one document's full current content. |
-| `neurosa_status` | Health, brain id, ledger validity, neuron/synapse counts. |
+| `neurosa_recall`   | Search memory and return matching revisions with excerpts and references.          |
+| `neurosa_document` | Read one document's full current content.                                          |
+| `neurosa_status`   | Health, brain id, ledger validity, neuron/synapse counts.                          |
 
 If the brain is down, `prefetch` returns an empty string and tool calls return
 a JSON error; the rest of Hermes keeps working.
