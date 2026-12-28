@@ -1,87 +1,100 @@
-# neurosa-memory
+# NeurOSA memory for Hermes — 0.2.0 review candidate
 
-Local-first long-term memory for Hermes Agent, backed by a [NeuronOS](https://github.com/HazEOskA/neurosa-human-brain) brain.
+**Runtime limitation.** This provider requires a Hermes memory factory that
+supports `with_secrets=True` and supplies `get_profile_only()`. The version
+floor in the manifest alone is insufficient. Stock Hermes at
+[40743992](https://github.com/NousResearch/hermes-agent/commit/407439927a3fd1caa4e1bed499d27c90e58e292f)
+can inspect the plugin but cannot activate it. Without the reader, no memory
+requests are made. There is no environment-based compatibility mode.
+See [Hermes #174826](https://github.com/NousResearch/hermes-agent/issues/174826).
+Positive integration tests use a local SDK prototype.
 
-The Brain API stores revisioned documents in SQLite. This plugin writes every
-turn as a document and injects a recalled context before the next turn, so a
-new session starts from what earlier sessions decided — without copying text
-between chats.
+Use the Brain API from this same revision. Existing configurations must move
+to the profile setting below. Do not copy credentials between profiles.
 
-## How it works
+## Configuration for a disposable profile
 
-- `prefetch` calls `POST /brain/recall` with `includeCore` and returns the
-  brain's own context text (document id + revision headers, untrusted-source
-  warning included).
-- `sync_turn` writes the user and assistant text of a turn as
-  `agent/hermes/<session>/<turn>-<role>.md`, with the session id attached.
-  Writes are best-effort: if the brain is unavailable they are skipped and the
-  agent turn is not affected.
-- Tools: `neurosa_remember`, `neurosa_recall`, `neurosa_document`,
-  `neurosa_status`.
+1. Start a dedicated Brain API on a numeric loopback address with its own
+   SQLite file and a unique credential per profile. Grant brain:read,
+   memory:read and memory:write, and exactly one project with read and write.
+   Assign a distinct agent ID. Never reuse credentials across profiles.
+2. Use Hermes profile settings to set NEUROSA_MEMORY_PROFILE as one secret
+   JSON string with exactly three fields. This synthetic example shows the
+   shape of the value. Supply the actual token through Hermes only.
 
-No data is stored by the plugin itself. The plugin makes loopback HTTP calls
-only; there is no telemetry and no external service.
+   ```json
+   {"url":"http://127.0.0.1:8644","project":"alpha","token":"REPLACE_WITH_LOCAL_TEST_TOKEN"}
+   ```
 
-## Requirements
+3. Place this package under the test profile's plugins/neurosa-memory and
+   select neurosa-memory in memory.provider. Enable the plugin in that same
+   profile. Test a second profile with its own port, token and project.
+   The integration harness creates both profiles automatically.
 
-- Hermes Agent with the plugin SDK (`hermes_sdk`).
-- A running NeuronOS Brain API on `http://127.0.0.1:8644` (default).
-  The API must be started with an operator token that has at least
-  `memory:read`, `memory:write` and `brain:read` scopes.
+The reader requires a declared owner-profile value authorized by SDK policy. No plugin reads of environment
+variables or credential files. Process exports, including the former
+NEUROSA_API_TOKEN, NEUROSA_PROJECT_ID and NEUROSA_API_URL, cannot configure it.
+The single secret keeps the token, destination and project together. It is
+read anew for each operation. Missing or revoked settings disable access.
+For a destination or project change, reload the provider. A changed token
+also has to be authorized by the server.
 
-## Configuration
+Only http://127.0.0.1:PORT and http://[::1]:PORT are accepted, with an
+optional trailing /api/v1 or slash. Explicit ports must be 1–65535. No
+hostnames, userinfo, proxy, redirects or remote mode. Use only a trusted local
+server. Loopback HTTP does not authenticate the local listener.
 
-Set `NEUROSA_API_TOKEN` in the profile `.env` (or export it before starting
-Hermes); the plugin reads the declared `requires_env` value from its process
-environment:
+## Data flow
 
-```bash
-# profile .env
-NEUROSA_API_TOKEN=*** at least 24 characters)
+The plugin uses /api/v1/memory-profile/{project}/. The server requires the
+credential's single grant to match that project on every operation. Broad
+legacy-all and multi-project grants are refused. Existing unprefixed clients
+keep their routes. Project hints narrow legacy recall when supplied.
+An older server cannot serve the scoped path. The client never retries
+against an unscoped route. A project ID alone cannot isolate two profiles
+that share credentials, a project and a database.
 
-# optional
-NEUROSA_API_URL="http://127.0.0.1:8644"   # default
-NEUROSA_PROJECT_ID="personal"             # default
+Each turn sends user and assistant text to the local Brain as revisioned
+documents. Only verified open sessions are linked. Resuming a closed session
+keeps the conversation path without attaching writes to that session.
+Writes are best effort. A timeout does not establish whether the server
+committed a write. There is no automatic replay. Prefetch returns empty on
+errors. Treat recalled content as untrusted.
+
+| Tool | Purpose |
+| --- | --- |
+| neurosa_remember | Write a revision to the bound project. A different project is refused. |
+| neurosa_recall | Search with scoped context or retrieve exact hits with include_core=false. |
+| neurosa_document | Read the current document if allowed by the server. |
+| neurosa_status | Check brain identity and ledger state. |
+
+## Tests from the repository root
+
+Use Python 3.11+, Node 24, the locked workspace dependencies and an isolated
+Hermes checkout on PYTHONPATH. The stock test expects the provider to refuse
+access. The other integration modes require a compatible profile-only SDK.
+Use disposable profiles only. In a POSIX shell set HERMES_STOCK and
+HERMES_PROFILE_SDK to the absolute paths of the stock and patched Hermes trees.
+
+```sh
+python -B scripts/tests/test_neurosa_memory.py -v
+PYTHONPATH="$HERMES_STOCK" python -B scripts/tests/test_neurosa_profiles.py stock
+PYTHONPATH="$HERMES_STOCK" python -B scripts/tests/test_neurosa_profiles.py stock-host
+PYTHONPATH="$HERMES_PROFILE_SDK" python -B scripts/tests/test_neurosa_profiles.py in_process
+PYTHONPATH="$HERMES_PROFILE_SDK" python -B scripts/tests/test_neurosa_profiles.py host
 ```
 
-`NEUROSA_API_TOKEN` is the Brain API operator token, not a Hermes or LLM key.
-The plugin reads it at call time; nothing is written to disk by the plugin
-itself.
+The unit suite stubs SDK registration. The integration harness loads real
+providers, starts two local Brain processes, uses temporary SQLite databases,
+tests cross-project denial and repeats the lifecycle in fresh processes.
+It uses no LLM, real credentials or production profiles.
 
-## Install
 
-From a checkout:
+## Expected isolation checks
 
-```bash
-hermes plugins install ./plugins/neurosa-memory
-hermes plugins enable neurosa-memory
-```
-
-Then select it as the active external memory provider:
-
-```bash
-hermes memory setup     # choose neurosa
-hermes memory status
-```
-
-For a permanent install, copy the directory to
-`$HERMES_HOME/plugins/neurosa-memory/` (or install it from the catalog once it
-is merged).
-
-## Tools
-
-| Tool               | What it does                                                                       |
-| ------------------ | ---------------------------------------------------------------------------------- |
-| `neurosa_remember` | Store a fact/decision/project/event/observation; returns document id and revision. |
-| `neurosa_recall`   | Search memory and return matching revisions with excerpts and references.          |
-| `neurosa_document` | Read one document's full current content.                                          |
-| `neurosa_status`   | Health, brain id, ledger validity, neuron/synapse counts.                          |
-
-If the brain is down, `prefetch` returns an empty string and tool calls return
-a JSON error; the rest of Hermes keeps working.
-
-## Catalog
-
-This package is submitted as `neurosa-memory` in the Hermes plugin catalog
-(`plugin-catalog/neurosa-memory.yaml`, `category: memory`, `tier: community`).
-The catalog pins an exact commit; updates are separate reviewed PRs.
+- Each profile can recall its own marker after a restart. Neither can
+  retrieve the other profile's marker, including with core context enabled.
+- A write naming another project fails. A missing token disables reads
+  and writes even when a complete configuration exists in the process.
+- Remote HTTP and HTTPS destinations are rejected. The client does not
+  follow 301, 302, 303, 307 or 308 responses for GET or POST.

@@ -522,7 +522,33 @@ export class BrainApiServer {
     if (parts[0] !== "api" || parts[1] !== BRAIN_API_VERSION) {
       throw new ApiProblem(404, "NIE_ZNALEZIONO", "Nie znaleziono endpointu Brain API");
     }
-    const route = parts.slice(2);
+    // Profile clients require a single server-side grant on every operation.
+    // The distinct prefix also makes older servers reject these requests.
+    const scoped = parts[2] === "memory-profile";
+    const route = parts.slice(scoped ? 4 : 2);
+    if (scoped) {
+      const grants = auth.projectAccess;
+      if (
+        grants === "legacy-all" ||
+        grants.length !== 1 ||
+        grants[0]?.projectId !== parts[3] ||
+        !grants[0]?.read ||
+        !grants[0]?.write
+      ) {
+        // Consume bounded POST bodies before replying to avoid a TCP reset on Windows.
+        if (request.method === "POST") await this.readJson(request);
+        this.denyProject();
+      }
+      const operation = request.method + " " + route.join("/");
+      if (
+        !["GET brain/status", "POST brain/recall", "POST brain/remember", "POST sessions"].includes(
+          operation,
+        ) &&
+        !/^GET (documents|sessions)\/[^/]+$/.test(operation) &&
+        !/^POST sessions\/[^/]+\/complete$/.test(operation)
+      )
+        this.denyProject();
+    }
     if (route.length === 3 && route[0] === "projects" && route[1] && route[2]) {
       const projectId = decodeURIComponent(route[1]);
       const op = route[2];
@@ -1185,8 +1211,9 @@ export class BrainApiServer {
     };
   }
   private readableIds(auth: AuthContext, hint?: unknown) {
-    if (auth.projectAccess === "legacy-all") return undefined;
-    const readable = auth.projectAccess.filter((g) => g.read);
+    if (auth.projectAccess === "legacy-all" && hint === undefined) return undefined;
+    const readable =
+      auth.projectAccess === "legacy-all" ? [] : auth.projectAccess.filter((g) => g.read);
     const project = hint === undefined && readable.length === 1 ? readable[0]?.projectId : hint;
     if (typeof project !== "string") this.denyProject();
     this.requireProject(auth, project, "read");

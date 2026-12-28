@@ -1,6 +1,6 @@
 [project]
 name = "neurosa-memory"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local-first long-term memory for Hermes agents, backed by the NeurOSA Brain API."
 requires-python = ">=3.11"
 license = { text = "MIT" }

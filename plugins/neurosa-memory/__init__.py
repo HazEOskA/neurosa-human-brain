@@ -1,40 +1,35 @@
-"""NeuronOS memory provider for Hermes Agent.
-
-The provider keeps Hermes memory in a NeuronOS brain: every turn is written as
-a revisioned document and the next turn starts with a recalled context. The
-brain is served by the local Brain HTTP API (default http://127.0.0.1:8644),
-so the plugin itself stores no data and never talks to a third party.
-
-Configuration:
-
-  NEUROSA_API_URL    Brain API base URL (default http://127.0.0.1:8644)
-  NEUROSA_API_TOKEN  Brain API operator token (declared requires_env)
-  NEUROSA_PROJECT_ID default project for writes (default "personal")
-"""
+"""Hermes memory backed by a profile-bound, loopback-only NeurOSA Brain API."""
 
 from __future__ import annotations
 
 import json
 import logging
-import os
+import re
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Protocol
 
 from hermes_sdk import Plugin
 from hermes_sdk.providers import MemoryProvider
 
 LOG = logging.getLogger("neurosa-memory")
 
-DEFAULT_API_URL = "http://127.0.0.1:8644"
+PROFILE_KEY = "NEUROSA_MEMORY_PROFILE"
 DEFAULT_PROJECT_ID = "personal"
 API_PREFIX = "/api/v1"
 MAX_CONTENT = 900_000
 RECALL_LIMIT = 8
 RECALL_MAX_CHARS = 12_000
+
+
+class ProfileReader(Protocol):
+    """Proposed SDK extension. A generic reader can inherit launch credentials."""
+
+    def get_profile_only(self, name: str) -> str | None: ...
 
 
 class BrainApiError(RuntimeError):
@@ -45,15 +40,29 @@ class BrainApiError(RuntimeError):
         self.message = message
 
 
-class BrainApi:
-    """Minimal client for the local NeuronOS Brain HTTP API."""
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
-    def __init__(self, base_url: str, token: str, timeout: float = 5.0) -> None:
-        self.base_url = base_url.rstrip("/")
-        if not self.base_url.endswith(API_PREFIX):
-            self.base_url += API_PREFIX
+
+class BrainApi:
+    """Only numeric loopback origins. Never delegate a credential to a proxy."""
+
+    def __init__(self, base_url: str, token: str, timeout: float = 5.0, *,
+                 project: str = DEFAULT_PROJECT_ID) -> None:
+        match = re.fullmatch(r"http://(127[.]0[.]0[.]1|\[::1\]):([1-9][0-9]{0,4})(?:/api/v1)?/?", base_url)
+        if not match or int(match[2]) > 65535:
+            raise ValueError("Expected an explicit loopback origin and port")
+        if not re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,127}", project):
+            raise ValueError("Invalid project")
+        if not re.fullmatch(r"[!-~]{24,4096}", token):
+            raise ValueError("Invalid token")
+        self.project = project
+        self.origin = f"http://{match[1]}:{match[2]}"
+        self.base_url = f"{self.origin}{API_PREFIX}/memory-profile/{project}"
         self.token = token
         self.timeout = timeout
+        self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
 
     def _request(
         self,
@@ -65,28 +74,29 @@ class BrainApi:
         headers = {"accept": "application/json"}
         if data is not None:
             headers["content-type"] = "application/json"
-        headers["authorization"] = f"Bearer {self.token}"
         request = urllib.request.Request(
             self.base_url + path,
             data=data,
             headers=headers,
             method=method,
         )
+        request.add_unredirected_header("Authorization", f"Bearer {self.token}")
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            with self._opener.open(request, timeout=self.timeout) as response:
                 body = response.read()
         except urllib.error.HTTPError as exc:
-            raw = exc.read().decode("utf-8", "replace")
-            try:
-                parsed = json.loads(raw)
-                code = str(parsed.get("code") or "HTTP_ERROR")
-                message = str(parsed.get("message") or raw[:300])
-            except ValueError:
-                code, message = "HTTP_ERROR", (raw[:300] or f"HTTP {exc.code}")
-            raise BrainApiError(exc.code, code, message) from None
-        except urllib.error.URLError as exc:
-            reason = getattr(exc, "reason", exc)
-            raise BrainApiError(0, "UNAVAILABLE", str(reason)) from None
+            with exc:
+                if 300 <= exc.code < 400:
+                    raise BrainApiError(exc.code, "REDIRECT", "Redirect refused") from None
+                try:
+                    exc.read()
+                except (TimeoutError, OSError):
+                    raise BrainApiError(0, "UNAVAILABLE", "Brain unavailable") from None
+                # Never echo server-provided error text or credentials.
+                code = "BRAK_UPRAWNIEŃ" if exc.code == 403 else f"HTTP_{exc.code}"
+                raise BrainApiError(exc.code, code, "Brain request refused") from None
+        except (urllib.error.URLError, OSError, ValueError):
+            raise BrainApiError(0, "UNAVAILABLE", "Brain unavailable") from None
         if not body:
             return {}
         try:
@@ -97,9 +107,6 @@ class BrainApi:
             raise BrainApiError(0, "BAD_RESPONSE", "Unexpected Brain API response")
         return parsed
 
-    def health(self) -> dict[str, Any]:
-        return self._request("GET", "/health")
-
     def status(self) -> dict[str, Any]:
         return self._request("GET", "/brain/status")
 
@@ -107,6 +114,7 @@ class BrainApi:
         self,
         query: str,
         *,
+        project_id: str = DEFAULT_PROJECT_ID,
         limit: int = RECALL_LIMIT,
         include_core: bool = True,
         max_chars: int = RECALL_MAX_CHARS,
@@ -116,6 +124,7 @@ class BrainApi:
             "/brain/recall",
             {
                 "query": query,
+                "legacyProjectId": project_id,
                 "limit": max(1, min(limit, 50)),
                 "includeCore": bool(include_core),
                 "maxChars": max(512, min(max_chars, 64_000)),
@@ -178,7 +187,10 @@ class BrainApi:
 class NeurosaMemoryProvider(MemoryProvider):
     """Memory backend backed by a local NeuronOS brain."""
 
-    def __init__(self) -> None:
+    def __init__(self, reader: ProfileReader | None = None) -> None:
+        self._reader = reader
+        self._destination: tuple[str, str] | None = None
+        self._lock = threading.Lock()
         self._session_id = ""
         self._session_active = False
 
@@ -188,16 +200,13 @@ class NeurosaMemoryProvider(MemoryProvider):
     def name(self) -> str:
         return "neurosa"
 
-    def _token(self) -> str:
-        return (os.environ.get("NEUROSA_API_TOKEN") or "").strip()
-
     def is_available(self) -> bool:
-        return bool(self._token())
+        return self._api() is not None
 
     def unavailable_reason(self) -> str:
-        if self.is_available():
-            return ""
-        return "NEUROSA_API_TOKEN is not set; set it in the profile .env or export it."
+        if self._reader is None:
+            return "This Hermes build does not provide a profile-only memory reader."
+        return "" if self.is_available() else "A profile-bound NeurOSA configuration is required."
 
     def initialize(self, session_id: str, **kwargs: Any) -> None:
         self._session_id = session_id or ""
@@ -206,37 +215,59 @@ class NeurosaMemoryProvider(MemoryProvider):
         if api is None:
             return
         try:
-            api.health()
+            api.status()
         except BrainApiError as exc:
             LOG.debug("NeuronOS pre-check failed: %s", exc)
         if not self._session_id:
             return
+        project = api.project
         try:
-            api.start_session(self._session_id, self._project_id())
-            self._session_active = True
-        except BrainApiError as exc:
-            # A resumed session already exists: reuse it instead of dropping the link.
+            session = api.start_session(self._session_id, project)
+        except BrainApiError:
             try:
-                api.get_session(self._session_id)
-                self._session_active = True
-            except BrainApiError:
+                session = api.get_session(self._session_id)
+            except BrainApiError as exc:
                 LOG.debug("NeuronOS session unavailable (writing without session link): %s", exc)
+                return
+        # Starting an existing session returns its current state, even after completion.
+        self._session_active = (
+            session.get("status") == "OPEN"
+            and session.get("sessionId") == self._session_id
+            and session.get("projectId") == project
+            and session.get("provider") == "hermes"
+        )
 
     def shutdown(self) -> None:
+        with self._lock:
+            self._reader = None
         self._session_id = ""
         self._session_active = False
 
     # -- recall / sync -----------------------------------------------------
 
     def _api(self) -> BrainApi | None:
-        token = self._token()
-        if not token:
-            return None
-        base = (os.environ.get("NEUROSA_API_URL") or DEFAULT_API_URL).strip() or DEFAULT_API_URL
-        return BrainApi(base, token)
-
-    def _project_id(self) -> str:
-        return (os.environ.get("NEUROSA_PROJECT_ID") or DEFAULT_PROJECT_ID).strip() or DEFAULT_PROJECT_ID
+        # A single SDK lookup prevents mixing a rotated token with a stale URL.
+        # Pin the destination, never the secret, for this provider's lifetime.
+        with self._lock:
+            if self._reader is None:
+                return None
+            try:
+                raw = self._reader.get_profile_only(PROFILE_KEY)
+                if not isinstance(raw, str) or len(raw) > 8192:
+                    return None
+                cfg = json.loads(raw)
+                if not isinstance(cfg, dict) or set(cfg) != {"url", "token", "project"}:
+                    return None
+                if not all(isinstance(v, str) and v for v in cfg.values()):
+                    return None
+                api = BrainApi(cfg["url"], cfg["token"], project=cfg["project"])
+            except Exception:
+                # Missing, revoked, malformed or denied. No alternate source.
+                return None
+            destination = (api.origin, api.project)
+            if self._destination is None:
+                self._destination = destination
+            return api if destination == self._destination else None
 
     def prefetch(self, query: str, *, session_id: str = "") -> str:
         if not query.strip():
@@ -245,7 +276,7 @@ class NeurosaMemoryProvider(MemoryProvider):
         if api is None:
             return ""
         try:
-            data = api.recall(query)
+            data = api.recall(query, project_id=api.project)
         except BrainApiError as exc:
             LOG.debug("NeuronOS recall failed: %s", exc)
             return ""
@@ -282,7 +313,7 @@ class NeurosaMemoryProvider(MemoryProvider):
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         # Link writes to the Brain session only when it was opened; otherwise
         # the path still groups the turn under the session.
-        link = sid if self._session_active else ""
+        link = sid if self._session_active and sid == self._session_id else ""
         for role, content in (("user", user_content), ("assistant", assistant_content)):
             text = (content or "").strip()
             if not text:
@@ -294,7 +325,7 @@ class NeurosaMemoryProvider(MemoryProvider):
                     text,
                     title=f"Hermes {role} {stamp}",
                     kind="event",
-                    project_id=self._project_id(),
+                    project_id=api.project,
                     session_id=link,
                     path=path,
                     idempotency_key=f"hermes:{sid}:{stamp}:{role}:{suffix}",
@@ -344,7 +375,7 @@ class NeurosaMemoryProvider(MemoryProvider):
                             "description": "Current revision of an existing fact_key; required to update it.",
                         },
                         "pinned": {"type": "boolean", "description": "Pin the document so it is always in context."},
-                        "project_id": {"type": "string", "description": "Target project (default: NEUROSA_PROJECT_ID)."},
+                        "project_id": {"type": "string", "description": "Must match this profile if supplied."},
                     },
                     "required": ["content"],
                     "additionalProperties": False,
@@ -393,7 +424,7 @@ class NeurosaMemoryProvider(MemoryProvider):
         del kwargs
         api = self._api()
         if api is None:
-            return self._result(False, "NO_TOKEN", "NEUROSA_API_TOKEN is not set.")
+            return self._result(False, "NO_TOKEN", "Profile configuration unavailable.")
         try:
             if tool_name == "neurosa_status":
                 return self._result(True, "OK", api.status())
@@ -401,12 +432,14 @@ class NeurosaMemoryProvider(MemoryProvider):
                 content = str(args.get("content") or "").strip()
                 if not content:
                     return self._result(False, "INVALID", "content must not be empty.")
+                if args.get("project_id", api.project) != api.project:
+                    return self._result(False, "PROJECT_DENIED", "Project is outside this profile.")
                 expected = args.get("expected_revision")
                 result = api.remember(
                     content,
                     title=str(args.get("title") or content[:120]),
                     kind=str(args.get("kind") or "event"),
-                    project_id=str(args.get("project_id") or self._project_id()),
+                    project_id=api.project,
                     fact_key=(str(args["fact_key"]) if args.get("fact_key") else None),
                     pinned=bool(args.get("pinned", False)),
                     expected_revision=(int(expected) if expected not in (None, "") else None),
@@ -418,6 +451,7 @@ class NeurosaMemoryProvider(MemoryProvider):
                     return self._result(False, "INVALID", "query must not be empty.")
                 data = api.recall(
                     query,
+                    project_id=api.project,
                     limit=int(args.get("limit") or RECALL_LIMIT),
                     include_core=bool(args.get("include_core", True)),
                 )
@@ -428,6 +462,7 @@ class NeurosaMemoryProvider(MemoryProvider):
                         "query": query,
                         "text": data.get("text", ""),
                         "references": data.get("references", []),
+                        **({"memories": data["memories"]} if "memories" in data else {}),
                         "truncated": bool(data.get("truncated", False)),
                     },
                 )
@@ -439,9 +474,8 @@ class NeurosaMemoryProvider(MemoryProvider):
             return self._result(False, "UNKNOWN_TOOL", f"Unknown tool: {tool_name}")
         except BrainApiError as exc:
             return self._result(False, exc.code or "ERROR", exc.message)
-        except Exception as exc:  # never leak a traceback into the model
-            LOG.exception("NeuronOS tool failed: %s", tool_name)
-            return self._result(False, "ERROR", str(exc))
+        except Exception:  # never leak a traceback into the model
+            return self._result(False, "ERROR", "Brain operation failed")
 
     # -- helpers -----------------------------------------------------------
 
@@ -451,4 +485,8 @@ class NeurosaMemoryProvider(MemoryProvider):
 
 
 plugin = Plugin()
-plugin.memory(NeurosaMemoryProvider)
+try:
+    plugin.memory(NeurosaMemoryProvider, with_secrets=True)
+except TypeError:
+    # Older SDK: allow inspection, but no reader means no network activity.
+    plugin.memory(NeurosaMemoryProvider)
