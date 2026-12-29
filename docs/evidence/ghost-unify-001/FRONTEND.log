@@ -1,0 +1,223 @@
+Raw output on the verified commit. ANSI codes and scratch paths removed.
+
+===== build-web =====
+$ npm --prefix ui run build:web
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:16:49Z
+
+> build:web
+> node build-web.mjs
+
+[nitro:vercel] i Using nodejs24.x runtime.
+[nitro:vercel] i Using web entry format.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+vite v8.1.7 building client environment for production...
+
+transforming...✓ 3059 modules transformed.
+rendering chunks...
+computing gzip size...
+.vercel/output/static/assets/living-brain-kERFQ9Hu.css             6.30 kB │ gzip:   1.65 kB
+.vercel/output/static/assets/styles-CXr7lOR3.css                  90.30 kB │ gzip:  15.21 kB
+.vercel/output/static/assets/rolldown-runtime-hePW80VL.js          0.71 kB │ gzip:   0.42 kB
+.vercel/output/static/assets/mozg-zvz7MQVn.js                      1.36 kB │ gzip:   0.77 kB
+.vercel/output/static/assets/measure-BGAYSWFL.js                   2.84 kB │ gzip:   1.27 kB
+.vercel/output/static/assets/root-CVoUqQFu.js                      3.46 kB │ gzip:   1.26 kB
+.vercel/output/static/assets/odbierz-TKp4CgLk.js                   7.05 kB │ gzip:   3.20 kB
+.vercel/output/static/assets/jsx-runtime-lyXjfMfH.js               8.24 kB │ gzip:   3.11 kB
+.vercel/output/static/assets/early-press-ns_SlEg6.js              11.96 kB │ gzip:   5.63 kB
+.vercel/output/static/assets/drag-measure-Du5sSj7z.js             14.89 kB │ gzip:   5.24 kB
+.vercel/output/static/assets/SiteNav-ChvkaSLA.js                  21.49 kB │ gzip:   8.96 kB
+.vercel/output/static/assets/browser-Bg25_sDh.js                  23.47 kB │ gzip:   8.86 kB
+.vercel/output/static/assets/layout-fetched-BWZgDgdy.js           36.98 kB │ gzip:  11.81 kB
+.vercel/output/static/assets/add-dom-event-Bhe9jUQx.js            39.93 kB │ gzip:  16.03 kB
+.vercel/output/static/assets/routes-jG3jUoyV.js                   44.43 kB │ gzip:  15.59 kB
+.vercel/output/static/assets/konsola-DMDT7iZU.js                  61.84 kB │ gzip:  19.06 kB
+.vercel/output/static/assets/dist-rT6h7Znm.js                    100.94 kB │ gzip:  32.96 kB
+.vercel/output/static/assets/SessionDemo-CEYFfJEw.js             110.21 kB │ gzip:  40.01 kB
+.vercel/output/static/assets/Logo-BC1LjTuO.js                    179.39 kB │ gzip:  63.41 kB
+.vercel/output/static/assets/index-3Jqh81zO.js                   305.44 kB │ gzip:  96.33 kB
+.vercel/output/static/assets/living-brain-workspace-BPqJ3aQR.js  936.91 kB │ gzip: 251.64 kB
+
+✓ built in 1.30s
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+vite v8.1.7 building ssr environment for production...
+
+transforming...✓ 120 modules transformed.
+rendering chunks...
+computing gzip size...
+node_modules/.nitro/vite/services/ssr/assets/living-brain-kERFQ9Hu.css                 6.30 kB │ gzip:  1.65 kB
+node_modules/.nitro/vite/services/ssr/assets/styles-CXr7lOR3.css                      90.30 kB │ gzip: 15.21 kB
+node_modules/.nitro/vite/services/ssr/assets/empty-plugin-adapters-D9UWiqvJ.js         0.22 kB │ gzip:  0.16 kB
+node_modules/.nitro/vite/services/ssr/assets/routes-gxwn5H0w.js                        0.28 kB │ gzip:  0.24 kB
+node_modules/.nitro/vite/services/ssr/assets/konsola-CW3GudAX.js                       1.03 kB │ gzip:  0.55 kB
+node_modules/.nitro/vite/services/ssr/assets/mozg-DpuUUfQP.js                          1.45 kB │ gzip:  0.74 kB
+node_modules/.nitro/vite/services/ssr/assets/_tanstack-start-manifest_v-D2od09p6.js    1.47 kB │ gzip:  0.54 kB
+node_modules/.nitro/vite/services/ssr/assets/start-RKGGYzjZ.js                         1.57 kB │ gzip:  0.71 kB
+node_modules/.nitro/vite/services/ssr/assets/createCsrfMiddleware-B2To0gPJ.js          3.19 kB │ gzip:  1.01 kB
+node_modules/.nitro/vite/services/ssr/index.js                                         4.61 kB │ gzip:  1.92 kB
+node_modules/.nitro/vite/services/ssr/assets/router-lO5OSxBU.js                        9.27 kB │ gzip:  2.93 kB
+node_modules/.nitro/vite/services/ssr/assets/odbierz-Cm73MFxg.js                       9.70 kB │ gzip:  3.61 kB
+node_modules/.nitro/vite/services/ssr/assets/SiteNav-CC_FWzW9.js                      34.69 kB │ gzip: 11.60 kB
+node_modules/.nitro/vite/services/ssr/assets/living-brain-workspace-BCExfLKN.js       36.21 kB │ gzip:  9.53 kB
+node_modules/.nitro/vite/services/ssr/assets/routes-CuLZX-ZQ.js                       63.60 kB │ gzip: 18.10 kB
+node_modules/.nitro/vite/services/ssr/assets/server-D6SZyEXR.js                       66.50 kB │ gzip: 16.98 kB
+node_modules/.nitro/vite/services/ssr/assets/konsola-Wk9pJCRD.js                      81.71 kB │ gzip: 20.16 kB
+node_modules/.nitro/vite/services/ssr/assets/SessionDemo-DCAaVR-p.js                  90.62 kB │ gzip: 29.06 kB
+node_modules/.nitro/vite/services/ssr/assets/Logo-BStwJa-k.js                        132.18 kB │ gzip: 40.92 kB
+
+✓ built in 372ms
+
+[nitro] o Building [Nitro] (preset: vercel, compatibility: 2026-12-29)
+[nitro] √ Generated public .vercel/output/static
+vite v8.1.7 building nitro environment for production...
+
+transforming...✓ 3091 modules transformed.
+i Tracing dependencies:
+- tslib (2.9.1)
+√ Traced 1 dependencies (4 files) in 39ms.
+i Ensure your production environment matches the builder OS and architecture (linux-x64) to avoid native module issues.
+rendering chunks...
+computing gzip size...
+.vercel/output/functions/__server.func/_ssr/empty-plugin-adapters-D9UWiqvJ.mjs           0.23 kB │ gzip:   0.16 kB
+.vercel/output/functions/__server.func/_ssr/routes-gxwn5H0w.mjs                          0.31 kB │ gzip:   0.26 kB
+.vercel/output/functions/__server.func/_libs/babel__runtime.mjs                          0.39 kB │ gzip:   0.26 kB
+.vercel/output/functions/__server.func/_chunks/ssr-renderer.mjs                          0.60 kB │ gzip:   0.36 kB
+.vercel/output/functions/__server.func/_ssr/konsola-CW3GudAX.mjs                         1.10 kB │ gzip:   0.60 kB
+.vercel/output/functions/__server.func/_tanstack-start-manifest_v-D2od09p6.mjs           1.52 kB │ gzip:   0.57 kB
+.vercel/output/functions/__server.func/_ssr/start-RKGGYzjZ.mjs                           1.53 kB │ gzip:   0.70 kB
+.vercel/output/functions/__server.func/_runtime.mjs                                      1.58 kB │ gzip:   0.74 kB
+.vercel/output/functions/__server.func/_libs/tanstack__react-query.mjs                   1.63 kB │ gzip:   0.76 kB
+.vercel/output/functions/__server.func/_ssr/mozg-DpuUUfQP.mjs                            1.89 kB │ gzip:   0.85 kB
+.vercel/output/functions/__server.func/_ssr/createCsrfMiddleware-B2To0gPJ.mjs            3.11 kB │ gzip:   1.01 kB
+.vercel/output/functions/__server.func/_libs/class-variance-authority+clsx.mjs           3.17 kB │ gzip:   1.24 kB
+.vercel/output/functions/__server.func/_libs/dijkstrajs.mjs                              3.70 kB │ gzip:   1.54 kB
+.vercel/output/functions/__server.func/_ssr/ssr.mjs                                      4.55 kB │ gzip:   1.92 kB
+.vercel/output/functions/__server.func/index.mjs                                         7.25 kB │ gzip:   2.59 kB
+.vercel/output/functions/__server.func/_ssr/router-lO5OSxBU.mjs                          9.81 kB │ gzip:   3.01 kB
+.vercel/output/functions/__server.func/_ssr/odbierz-Cm73MFxg.mjs                        11.00 kB │ gzip:   3.76 kB
+.vercel/output/functions/__server.func/_libs/tanstack__history.mjs                      12.33 kB │ gzip:   3.66 kB
+.vercel/output/functions/__server.func/_libs/h3-v2+rou3+srvx.mjs                        18.20 kB │ gzip:   4.98 kB
+.vercel/output/functions/__server.func/_libs/seroval.mjs                                19.65 kB │ gzip:   4.90 kB
+.vercel/output/functions/__server.func/_libs/fflate.mjs                                 23.92 kB │ gzip:   8.49 kB
+.vercel/output/functions/__server.func/_libs/lucide-react.mjs                           25.78 kB │ gzip:   5.36 kB
+.vercel/output/functions/__server.func/_libs/h3+rou3+srvx.mjs                           31.20 kB │ gzip:   8.29 kB
+.vercel/output/functions/__server.func/_ssr/SiteNav-CC_FWzW9.mjs                        35.21 kB │ gzip:  11.69 kB
+.vercel/output/functions/__server.func/_ssr/living-brain-workspace-BCExfLKN.mjs         39.83 kB │ gzip:   9.66 kB
+.vercel/output/functions/__server.func/_libs/sonner.mjs                                 53.59 kB │ gzip:  12.11 kB
+.vercel/output/functions/__server.func/_libs/pngjs.mjs                                  56.25 kB │ gzip:  11.67 kB
+.vercel/output/functions/__server.func/_ssr/server-D6SZyEXR.mjs                         64.96 kB │ gzip:  16.90 kB
+.vercel/output/functions/__server.func/_ssr/routes-CuLZX-ZQ.mjs                         70.10 kB │ gzip:  18.47 kB
+.vercel/output/functions/__server.func/_libs/qrcode.mjs                                 78.35 kB │ gzip:  18.89 kB
+.vercel/output/functions/__server.func/_ssr/SessionDemo-DCAaVR-p.mjs                    91.06 kB │ gzip:  29.10 kB
+.vercel/output/functions/__server.func/_ssr/konsola-Wk9pJCRD.mjs                        92.17 kB │ gzip:  20.52 kB
+.vercel/output/functions/__server.func/_libs/tailwind-merge.mjs                         93.31 kB │ gzip:  16.45 kB
+.vercel/output/functions/__server.func/_libs/tanstack__query-core.mjs                  114.56 kB │ gzip:  27.17 kB
+.vercel/output/functions/__server.func/_libs/@tanstack/router-core+[...].mjs           123.57 kB │ gzip:  29.57 kB
+.vercel/output/functions/__server.func/_ssr/Logo-BStwJa-k.mjs                          134.11 kB │ gzip:  40.95 kB
+.vercel/output/functions/__server.func/_libs/@radix-ui/react-alert-dialog+[...].mjs    144.30 kB │ gzip:  31.49 kB
+.vercel/output/functions/__server.func/_libs/framer-motion+[...].mjs                   493.81 kB │ gzip: 140.67 kB
+.vercel/output/functions/__server.func/_libs/@tanstack/react-router+[...].mjs          718.51 kB │ gzip: 154.06 kB
+.vercel/output/functions/__server.func/_libs/@react-three/drei+[...].mjs             2,188.27 kB │ gzip: 444.50 kB
+
+✓ built in 796ms
+i Generated .vercel/output/nitro.json
+
+[nitro] √ You can preview this build using npx vite preview
+[nitro] √ You can deploy this build using npx nitro deploy --prebuilt
+EXIT CODE 0
+
+===== fe-landing =====
+$ timeout 100 node tests/e2e/ghost-browser.mjs landing <scratch>/final/shots
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:16:53Z
+PASS landing · automatic rotation
+PASS landing · touch rotation
+PASS landing · QR pairing flow against a STUB pairing server (not LIVE)
+PASS landing · rotation by drag
+POLISH_LEFT_IN_EN ["Klient zatwierdził pilotaż na 20 kont. Start w poniedziałek.","Jak przygotować pilotaż?","{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 4,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"osa_recall\",\n    \"arguments\": {\n      \"query\": \"pilotaż 20 kont poniedziałek\",\n      \"limit\": 3\n    }\n  }\n}","Język / Language"]
+PASS landing · zoom by wheel
+PASS landing · zoom button
+PASS landing · keyboard rotation
+PASS landing · node click opens the inspector with provenance · Przegląd wymagań
+PASS landing · PL/EN switch, remembered after reload
+VISUAL {"surface":"landing","viewport":"1920x1080","alignedBy":0,"original":"1920x1435","component":"1920x1435","maxChannelDifference":37,"pixelsOver2":85,"share":0.00003085075493612079}
+VISUAL {"surface":"landing","viewport":"1440x900","alignedBy":0,"original":"1440x1435","component":"1440x1435","maxChannelDifference":37,"pixelsOver2":85,"share":0.00004113433991482772}
+VISUAL {"surface":"landing","viewport":"768x1024","alignedBy":0.625,"original":"768x2006","component":"768x2006","maxChannelDifference":12,"pixelsOver2":23,"share":0.00001492917082087072}
+VISUAL {"surface":"landing","viewport":"390x844","alignedBy":0.594,"original":"390x3117","component":"390x3117","maxChannelDifference":6,"pixelsOver2":22,"share":0.00001809761193784293}
+VISUAL {"surface":"landing","viewport":"360x800","alignedBy":0.141,"original":"360x3225","component":"360x3225","maxChannelDifference":4,"pixelsOver2":2,"share":0.000001722652885443583}
+PASS landing · 5 resolutions match the original
+PASS landing · search, source filters and empty result
+PASS landing · history and provenance
+PASS landing · connection simulation without duplicates
+PASS landing · invalid JSON and Markdown rejected
+PASS landing · hostile content shown as text, not executed
+PASS landing · valid Markdown, oversized file rejected, Escape closes the dialog
+PASS landing · export, reset and re-import
+PASS landing · no request to a memory service · 20 requests: this site and its existing web fonts
+RESULT landing PASS
+EXIT CODE 0
+
+===== fe-console =====
+$ timeout 100 node tests/e2e/ghost-browser.mjs console <scratch>/final/shots
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:16:53Z
+PASS console · unpaired session is BLOCKED without data
+PASS console · LIVE read of the real Brain API · 2 memories, 1 source relations
+PASS console · simulation leaves the whole database unchanged · 33 rows, SHA-256 92043465cb848e4682d095b842f575030c75ee6ac800ea1b0cb082a56b4b79a5
+PASS console · token never reaches the browser
+PASS console · hosting without a Brain API is OFFLINE
+PASS console · lost connection shows OFFLINE without data
+PASS console · automatic rotation
+PASS console · rotation by drag
+PASS console · zoom by wheel
+PASS console · zoom button
+PASS console · touch rotation
+PASS console · keyboard rotation
+VISUAL {"surface":"console","viewport":"1920x1080","alignedBy":0,"original":"1610x1435","component":"1610x1435","maxChannelDifference":28,"pixelsOver2":132,"share":0.0000571342004458199}
+VISUAL {"surface":"console","viewport":"1440x900","alignedBy":0,"original":"1390x1435","component":"1390x1435","maxChannelDifference":28,"pixelsOver2":133,"share":0.00006667836462537288}
+VISUAL {"surface":"console","viewport":"768x1024","alignedBy":0,"original":"718x2022","component":"718x2022","maxChannelDifference":27,"pixelsOver2":130,"share":0.00008954426103942979}
+VISUAL {"surface":"console","viewport":"390x844","alignedBy":0,"original":"390x3117","component":"390x3117","maxChannelDifference":6,"pixelsOver2":22,"share":0.00001809761193784293}
+VISUAL {"surface":"console","viewport":"360x800","alignedBy":0,"original":"360x3225","component":"360x3225","maxChannelDifference":6,"pixelsOver2":19,"share":0.00001636520241171404}
+PASS console · 5 resolutions match the original
+PASS console · node click opens the inspector with provenance · Przegląd wymagań
+PASS console · search, source filters and empty result
+PASS console · history and provenance
+PASS console · connection simulation without duplicates
+PASS console · invalid JSON and Markdown rejected
+PASS console · hostile content shown as text, not executed
+PASS console · valid Markdown, oversized file rejected, Escape closes the dialog
+PASS console · export, reset and re-import
+RESULT console PASS
+EXIT CODE 0
+
+===== fe-hermes =====
+$ timeout 110 node tests/e2e/ghost-browser.mjs hermes <scratch>/final/shots
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:16:53Z
+PASS hermes · plugin backend needs a dashboard session · HTTP 401
+PASS hermes · LIVE read of the real Brain API · 2 memories, 1 source relations
+PASS hermes · simulation leaves the whole database unchanged · 33 rows, SHA-256 0f12434819f435b70e3f96d658b7cdcde3dd53389cd621dc102b50cace5fa069
+PASS hermes · token never reaches the browser
+PASS hermes · PL/EN switch, remembered after reload
+PASS hermes · rotation by drag
+PASS hermes · zoom by wheel
+PASS hermes · zoom button
+PASS hermes · keyboard rotation
+PASS hermes · node click opens the inspector with provenance · Podsumowanie sesji
+PASS hermes · automatic rotation
+PASS hermes · search, source filters and empty result
+PASS hermes · history and provenance
+PASS hermes · touch rotation
+PASS hermes · connection simulation without duplicates
+VISUAL {"surface":"hermes","viewport":"1920x1080","alignedBy":0.75,"original":"1625x1435","component":"1625x1435","maxChannelDifference":8,"pixelsOver2":20,"share":0.000008576789064593942}
+VISUAL {"surface":"hermes","viewport":"1440x900","alignedBy":0.75,"original":"1145x1463","component":"1145x1463","maxChannelDifference":8,"pixelsOver2":8,"share":0.0000047757344930408595}
+VISUAL {"surface":"hermes","viewport":"768x1024","alignedBy":0.75,"original":"713x2022","component":"713x2022","maxChannelDifference":27,"pixelsOver2":36,"share":0.00002497076339785501}
+VISUAL {"surface":"hermes","viewport":"390x844","alignedBy":0.5,"original":"357x3225","component":"357x3225","maxChannelDifference":10,"pixelsOver2":58,"share":0.00005037673984322411}
+VISUAL {"surface":"hermes","viewport":"360x800","alignedBy":0.5,"original":"327x3266","component":"327x3266","maxChannelDifference":9,"pixelsOver2":14,"share":0.000013108835167633912}
+PASS hermes · 5 resolutions match the original
+PASS hermes · invalid JSON and Markdown rejected
+PASS hermes · hostile content shown as text, not executed
+PASS hermes · valid Markdown, oversized file rejected, Escape closes the dialog
+PASS hermes · export, reset and re-import
+RESULT hermes PASS
+EXIT CODE 0

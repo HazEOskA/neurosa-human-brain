@@ -1,0 +1,321 @@
+Raw output on the verified commit. ANSI codes and scratch paths removed.
+
+===== typecheck =====
+$ pnpm typecheck
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:12Z
+$ tsc --noEmit
+EXIT CODE 0
+
+===== lint =====
+$ pnpm lint
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:12Z
+$ eslint .
+EXIT CODE 0
+
+===== format =====
+$ pnpm format:check
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:23Z
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+EXIT CODE 0
+
+===== test =====
+$ pnpm test
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:23Z
+$ vitest run
+
+ RUN  v4.1.10 /home/user/neurosa-human-brain
+
+
+ Test Files  46 passed (46)
+      Tests  420 passed (420)
+   Start at  01:18:25
+   Duration  12.97s (transform 1.69s, setup 0ms, import 8.76s, tests 21.63s, environment 4ms)
+
+EXIT CODE 0
+
+===== ui-tsc =====
+$ npm --prefix ui exec -- tsc --noEmit -p ui
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:23Z
+EXIT CODE 0
+
+===== ui-test =====
+$ npm --prefix ui test
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:23Z
+
+> test
+> vitest run
+
+
+ RUN  v4.1.12 /home/user/neurosa-human-brain/ui
+
+
+ Test Files  10 passed (10)
+      Tests  102 passed (102)
+   Start at  01:18:24
+   Duration  7.31s (transform 1.30s, setup 1.29s, import 2.58s, tests 5.71s, environment 6.00s)
+
+EXIT CODE 0
+
+===== ui-lint =====
+$ npm --prefix ui run lint -- --ignore-pattern .vercel
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:38Z
+
+> lint
+> eslint . --ignore-pattern .vercel
+
+(node:7556) [SYNCKIT_GUARD_ORDERING] Warning: synckit: this Node rejected the worker environment, so the failure guard loads after inherited `NODE_OPTIONS` preloads; a failure in one of those cannot be reported. Set `SYNCKIT_TIMEOUT` to bound the wait.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+/home/user/neurosa-human-brain/ui/local.mjs
+    2:9   error  Replace `·assertPrivateDirectory,·openPersonal,·openRuntimeState,·stateDirectory·` with `⏎··assertPrivateDirectory,⏎··openPersonal,⏎··openRuntimeState,⏎··stateDirectory,⏎`                                                                                                                                                prettier/prettier
+   18:39  error  Replace `arg` with `(arg)`                                                                                                                                                                                                                                                                                                 prettier/prettier
+[... 1819 lines omitted ...]
+  133:5   error  Insert `··`
+  134:1   error  Replace `··` with `····`
+  135:1   error  Insert `··`
+  136:1   error  Insert `··`
+  137:1   error  Replace `····` with `······`
+  138:1   error  Insert `··`
+  139:1   error  Insert `··`
+  140:5   error  Insert `··`
+  141:5   error  Replace `await·runtime.close();` with `··await·runtime.close();⏎·····`
+  142:1   error  Insert `··`
+  143:5   error  Insert `··`
+  144:1   error  Replace `····if·(child.exitCode·===·null·&&·child.signalCode·===·null)·{·child.kill();·await·waitClosed(child).catch(()·=>·{});` with `······if·(child.exitCode·===·null·&&·child.signalCode·===·null)·{⏎········child.kill();⏎········await·waitClosed(child).catch(()·=>·{});⏎·····`
+  145:1   error  Insert `··`
+  146:3   error  Insert `··`
+  147:1   error  Replace `}` with `··},⏎`
+
+/home/user/neurosa-human-brain/ui/test-context.mjs
+   1:20  error  Replace `'node:assert/strict'` with `"node:assert/strict"`                                                                                                                                                                                                                      prettier/prettier
+   2:9   error  Replace `emptyState,audit}·from·'./src/lib/neurosa.ts'` with `·emptyState,·audit·}·from·"./src/lib/neurosa.ts"`                                                                                                                                                                 prettier/prettier
+   3:9   error  Replace `prepareBrowserContext,importBrowserContext,exportBrowserContext,listBrowserContext}·from·'./src/lib/browser-context.ts'` with `⏎··prepareBrowserContext,⏎··importBrowserContext,⏎··exportBrowserContext,⏎··listBrowserContext,⏎}·from·"./src/lib/browser-context.ts"`  prettier/prettier
+   4:8   error  Replace `={provider:'Gemini',format:'raw',filename:'',raw:'··synthetic·context·ąęść\n'` with `·=·{·provider:·"Gemini",·format:·"raw",·filename:·"",·raw:·"··synthetic·context·ąęść\n"·`                                                                                         prettier/prettier
+   5:8   error  Replace `=` with `·=·`                                                                                                                                                                                                                                                          prettier/prettier
+   6:56  error  Replace `s,'now'),` with `·s,·"now"),·`                                                                                                                                                                                                                                         prettier/prettier
+   7:8   error  Replace `={...s,confirm:true,previewId:p.previewId` with `·=·{·...s,·confirm:·true,·previewId:·p.previewId·`                                                                                                                                                                    prettier/prettier
+   8:8   error  Replace `=await·importBrowserContext(emptyState(),b,'now'` with `·=·await·importBrowserContext(emptyState(),·b,·"now"`                                                                                                                                                          prettier/prettier
+   9:41  error  Replace `s.raw);assert.equal(r.state.decisions.length,0);assert.equal(r.state.synapses.length,` with `·s.raw);⏎assert.equal(r.state.decisions.length,·0);⏎assert.equal(r.state.synapses.length,·`                                                                               prettier/prettier
+  10:9   error  Replace `=r.state.neurons[0].id;assert.equal((await·audit(r.state)).statuses[id],'PASS'` with `·=·r.state.neurons[0].id;⏎assert.equal((await·audit(r.state)).statuses[id],·"PASS"`                                                                                              prettier/prettier
+  11:48  error  Insert `·`                                                                                                                                                                                                                                                                      prettier/prettier
+  12:50  error  Replace `b,'now')).state,` with `·b,·"now")).state,·`                                                                                                                                                                                                                           prettier/prettier
+  13:44  error  Replace `[id])).text.includes('synthetic·context'` with `·[id])).text.includes("synthetic·context"`                                                                                                                                                                             prettier/prettier
+  14:44  error  Replace `...r.state,halted:true},b,'now'),` with `·...r.state,·halted:·true·},·b,·"now"),·`                                                                                                                                                                                     prettier/prettier
+  15:51  error  Replace `{...b,raw:'changed'},'now'),` with `·{·...b,·raw:·"changed"·},·"now"),·`                                                                                                                                                                                               prettier/prettier
+  16:22  error  Replace `exportBrowserContext({...r.state,neurons:[{...r.state.neurons[0],content:'wrong'}]},[id]),/409/` with `⏎··exportBrowserContext({·...r.state,·neurons:·[{·...r.state.neurons[0],·content:·"wrong"·}]·},·[⏎····id,⏎··]),⏎··/409/,⏎`                                      prettier/prettier
+  17:45  error  Replace `...s,raw:'a'.repeat(131073)}),` with `·...s,·raw:·"a".repeat(131073)·}),·`                                                                                                                                                                                             prettier/prettier
+  18:13  error  Replace `'PASS·browser·context·confirmation,·exact·bytes,·dedup,·proofs,·export,·STOP,·tamper,·bounds'` with `⏎··"PASS·browser·context·confirmation,·exact·bytes,·dedup,·proofs,·export,·STOP,·tamper,·bounds",⏎`                                                               prettier/prettier
+
+✖ 1752 problems (1741 errors, 11 warnings)
+  1739 errors and 0 warnings potentially fixable with the `--fix` option.
+
+EXIT CODE 1
+
+===== smoke =====
+$ pnpm smoke
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:38Z
+$ node --import tsx tests/e2e/vertical-slice.ts
+Vertical slice Checkpointu 4: POPRAWNY
+Mózg: OsaBrain
+Aktywacja: checkpoint-4-smoke
+Dostarczone impulsy: 2
+Restart i weryfikacja ledgeru: POPRAWNE
+EXIT CODE 0
+
+===== smoke-deployment =====
+$ pnpm smoke:deployment
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:38Z
+$ node --import tsx tests/e2e/deployment-smoke.ts
+{"status":"PASS","mode":"process","checks":["HTTP","auth","brainId","session","recall","recreate","crash-recovery","ledger","idempotency","no-token-in-logs"]}
+EXIT CODE 0
+
+===== test-one =====
+$ pnpm test:one
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:38Z
+$ node --test scripts/one.test.mjs
+✔ one-command root entry and strict CLI flags (1.785802ms)
+✔ Node version gate (0.256667ms)
+✔ locked separate installs; no shell or arbitrary version injection (0.402723ms)
+✔ cache fails closed; changed lockfile/runtime invalidates (4.770799ms)
+✔ fixture overrides remove only case variants of its two environment keys (0.393696ms)
+✔ UI starts with silent open parent stdin, forwards output and closes via SIGINT (112.119425ms)
+✔ UI starts with silent open parent stdin, forwards output and closes via SIGTERM (143.564244ms)
+✔ installer still inherits parent input and completes both locked install steps (146.271281ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 563.316647
+EXIT CODE 0
+
+===== archive =====
+$ pnpm test:archive
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:38Z
+$ python scripts/tests/test_context_archive.py
+test_corrupt_hash_core_count_kind_and_path_rejected (__main__.ArchiveFunctionTest.test_corrupt_hash_core_count_kind_and_path_rejected) ... ok
+test_duplicate_json_key_is_not_silently_overwritten (__main__.ArchiveFunctionTest.test_duplicate_json_key_is_not_silently_overwritten) ... ok
+test_env_is_data_not_shell_and_duplicate_names_fail (__main__.ArchiveFunctionTest.test_env_is_data_not_shell_and_duplicate_names_fail) ... ok
+test_equal_content_with_distinct_title_is_rejected_before_writes (__main__.ArchiveFunctionTest.test_equal_content_with_distinct_title_is_rejected_before_writes) ... ok
+test_json_and_shell_assignment_secret_redaction (__main__.ArchiveFunctionTest.test_json_and_shell_assignment_secret_redaction) ... ok
+test_manifest_redactions_accept_only_known_count_metadata (__main__.ArchiveFunctionTest.test_manifest_redactions_accept_only_known_count_metadata) ... ok
+test_oversize_document_is_not_silently_truncated (__main__.ArchiveFunctionTest.test_oversize_document_is_not_silently_truncated) ... ok
+test_preflight_validates_every_record_and_preserves_input (__main__.ArchiveFunctionTest.test_preflight_validates_every_record_and_preserves_input) ... ok
+test_rate_retry_is_bounded_and_preserves_exact_payload (__main__.ArchiveFunctionTest.test_rate_retry_is_bounded_and_preserves_exact_payload)
+Function-only clock/transport injection; real limit proof is separate. ... ok
+test_redaction_and_source_identity_are_deterministic_project_bound (__main__.ArchiveFunctionTest.test_redaction_and_source_identity_are_deterministic_project_bound) ... ok
+test_remote_origin_and_wrong_project_are_rejected (__main__.ArchiveFunctionTest.test_remote_origin_and_wrong_project_are_rejected) ... ok
+test_report_cannot_replace_archive_or_credential_file (__main__.ArchiveFunctionTest.test_report_cannot_replace_archive_or_credential_file) ... ok
+test_route_pacing_counts_source_queries_as_one_route (__main__.ArchiveFunctionTest.test_route_pacing_counts_source_queries_as_one_route)
+Function-only test of the scheduler; no HTTP integration claim. ... ok
+test_title_bound_matches_api_utf16_and_trimming (__main__.ArchiveFunctionTest.test_title_bound_matches_api_utf16_and_trimming) ... ok
+test_existing_opposite_pin_is_not_verified_after_content_deduplication (__main__.ArchiveRealHttpSqliteTest.test_existing_opposite_pin_is_not_verified_after_content_deduplication) ... ok
+test_path_replacement_during_status_cannot_change_imported_snapshot (__main__.ArchiveRealHttpSqliteTest.test_path_replacement_during_status_cannot_change_imported_snapshot) ... ok
+test_real_import_readback_retry_restart_and_denials (__main__.ArchiveRealHttpSqliteTest.test_real_import_readback_retry_restart_and_denials) ... ok
+test_resume_rejects_wrong_identity_forged_hash_and_source (__main__.ArchiveRealHttpSqliteTest.test_resume_rejects_wrong_identity_forged_hash_and_source) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 9.340s
+
+OK
+EXIT CODE 0
+
+===== benchmark =====
+$ pnpm test:benchmark
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:38Z
+$ node --import tsx --test benchmarks/n8/*.test.mjs
+✔ benchmark and real runtime use identical fixture bytes (5.230171ms)
+✔ Markdown, neutral JSON and ChatGPT contain the exact same fifteen event objects (2.72317ms)
+✔ each supported comparison route yields one historical source document retaining every event text (10.744624ms)
+✔ oracle is separately curated and cites real synthetic user events rather than assistant or branch claims (0.288018ms)
+✔ all branch links and dates remain represented; UNKNOWN is not given a fabricated timestamp (1.02869ms)
+✔ documented neutral conversations/messages adapter preserves all fifteen events and is natively structured (3.507242ms)
+✔ grader accepts its explicit synthetic self-check fixture (not a model experiment) (0.821202ms)
+✔ grader rejects an obsolete fact, wrong source, invented authorization and missing uncertainty (0.263871ms)
+✔ grader CLI rejects malformed response without echoing private input or file paths (229.069968ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 427.668918
+EXIT CODE 0
+
+===== build =====
+$ pnpm build
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:52Z
+$ turbo run build
+• turbo 2.10.8
+
+   • Packages in scope: @neurosa/activation, @neurosa/ast, @neurosa/brain-api, @neurosa/brain-visualization, @neurosa/brain-web, @neurosa/cli, @neurosa/compiler, @neurosa/connect, @neurosa/document-domain, @neurosa/event-ledger, @neurosa/ghost-ui, @neurosa/ingest, @neurosa/ir, @neurosa/lexer, @neurosa/neural-runtime, @neurosa/parser, @neurosa/runtime-domain, @neurosa/semantic-analysis, @neurosa/shared-config, @neurosa/storage, @neurosa/type-checker, @neurosa/workspace
+   • Running build in 22 packages
+   • Remote caching disabled
+
+@neurosa/brain-visualization:build: cache hit, replaying logs d615dbdcea9a9a7c
+@neurosa/brain-visualization:build: $ tsc --noEmit -p ../../tsconfig.json
+@neurosa/ast:build: cache hit, replaying logs d49ae5ed79d03f46
+[... 33 lines omitted ...]
+@neurosa/brain-api:build: $ tsc --noEmit -p ../../tsconfig.json
+@neurosa/cli:build: cache hit, replaying logs 3811126cb29a1e9a
+@neurosa/cli:build: $ tsc --noEmit -p ../../tsconfig.json
+@neurosa/brain-web:build: cache hit, replaying logs 441001c0c0456852
+@neurosa/brain-web:build: $ next build
+@neurosa/brain-web:build: Attention: Next.js now collects completely anonymous telemetry regarding usage.
+@neurosa/brain-web:build: This information is used to shape Next.js' roadmap and prioritize features.
+@neurosa/brain-web:build: You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+@neurosa/brain-web:build: https://nextjs.org/telemetry
+@neurosa/brain-web:build:
+@neurosa/brain-web:build: ▲ Next.js 16.2.12 (Turbopack)
+@neurosa/brain-web:build:
+@neurosa/brain-web:build:   Creating an optimized production build ...
+@neurosa/brain-web:build: ✓ Compiled successfully in 9.0s
+@neurosa/brain-web:build:   Running TypeScript ...
+@neurosa/brain-web:build:   Finished TypeScript in 5.3s ...
+@neurosa/brain-web:build:   Collecting page data using 3 workers ...
+@neurosa/brain-web:build:   Generating static pages using 3 workers (0/4) ...
+@neurosa/brain-web:build:   Generating static pages using 3 workers (1/4)
+@neurosa/brain-web:build:   Generating static pages using 3 workers (2/4)
+@neurosa/brain-web:build:   Generating static pages using 3 workers (3/4)
+@neurosa/brain-web:build: ✓ Generating static pages using 3 workers (4/4) in 629ms
+@neurosa/brain-web:build:   Finalizing page optimization ...
+@neurosa/brain-web:build:
+@neurosa/brain-web:build: Route (app)
+@neurosa/brain-web:build: ┌ ○ /
+@neurosa/brain-web:build: ├ ○ /_not-found
+@neurosa/brain-web:build: └ ○ /memory/contextual-export
+@neurosa/brain-web:build:
+@neurosa/brain-web:build:
+@neurosa/brain-web:build: ○  (Static)  prerendered as static content
+@neurosa/brain-web:build:
+@neurosa/ghost-ui:build: $ tsc --noEmit -p ../../tsconfig.json
+
+ Tasks:    21 successful, 21 total
+Cached:    20 cached, 21 total
+  Time:    3.954s
+
+ WARNING  no output files found for task @neurosa/ghost-ui#build. Please check your `outputs` key in `turbo.json`
+EXIT CODE 0
+
+===== legacy-browser =====
+$ env N8_TEST_WEB_PORT=4421 N8_UI_EVIDENCE_DIR=<scratch>/l2 node ui/starter/tests/browser-e2e.mjs
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:17:29Z
+BROWSER_STAGE launch
+BROWSER_STAGE launched 159.0.8154.112
+BROWSER_STAGE runtime
+BROWSER_STAGE runtime-ready
+BROWSER_STAGE local-page
+BROWSER_STAGE local-preview
+BROWSER_STAGE local-saved
+LOCAL_BROWSER_PASS {"status":"PASS","previewWrites":0,"documentId":"f3b9ee78-aeda-4768-a498-e509bf278885","sha256":"1044f8270095c08c0885f7e3c8da0d8e1e9ab778643e437136ff0ade11897b05","events":15,"exportExact":true,"browserGraphCount":0,"reload":true,"stopSurvivesReload":true,"pageErrors":[]}
+BROWSER_STAGE web-ready
+WEB_BROWSER_PASS {"status":"PASS","artifact":"Vercel Build Output v3 / generated fetch handler","handlerSha256":"db59e2ceb39ed9d8c656a98afff6072d6949ef0375dc2b33d789eb90b6d1f3ff","formats":[{"format":"context.md","sourceId":"ctx-b86b753c728ec0c1768f727253fcb6b858a5fa30cad3f176751da4efd93b5750","contentSha256":"7e578654686546368d8476e62aabc771f799c3be41210c2acd94ec4224b5cae7","events":15,"previewWrites":0,"deduplicated":true},{"format":"context-neutral.json","sourceId":"ctx-1aca626259ce972d61757fb742181966838fbca168b7668f2e41d140749e8058","contentSha256":"d900b1507f0e11c7879f26e954f59c1c2a9d0e3
+EXIT CODE 0
+
+===== legacy-qr =====
+$ env N8_TEST_WEB_PORT=4422 node ui/starter/tests/qr-e2e.mjs
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:17:29Z
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: przycisk przed zapisem
+
+1 !== 0
+
+    at file:///home/user/neurosa-human-brain/ui/starter/tests/qr-e2e.mjs:48:10 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 1,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.24.0
+EXIT CODE 1
+
+===== living-brain =====
+$ env NEUROSA_E2E_EVIDENCE_DIR=<scratch>/l1 timeout 100 node tests/e2e/living-brain-browser.mjs
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:52Z
+LIVING_BRAIN_PASS cold-ssr-renders-landing-without-error-boundaries
+LIVING_BRAIN_PASS landing-and-browser-memory-import
+LIVING_BRAIN_PASS landing-navigation-to-live-brain
+LIVING_BRAIN_PASS wrong-token-rejected-401
+LIVING_BRAIN_PASS real-api-snapshot-and-webgl-render
+LIVING_BRAIN_PASS activation-persists-and-arrives-over-live-sse
+LIVING_BRAIN_PASS token-not-in-url-storage-or-logs
+LIVING_BRAIN_PASS real-api-shutdown-closes-sse
+LIVING_BRAIN_PASS sqlite-events-and-ledger-survive-api-restart
+LIVING_BRAIN_PASS mobile-390px-no-horizontal-overflow
+LIVING_BRAIN_PASS mobile-webgl-renders-after-resize-and-scroll
+LIVING_BRAIN_PASS explicit-disconnect-disables-activation
+LIVING_BRAIN_PASS existing-console-memory-preserved-after-brain-and-reload
+LIVING_BRAIN_PASS no-browser-javascript-errors
+LIVING_BRAIN_RESULT PASS
+EXIT CODE 0

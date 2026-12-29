@@ -1,0 +1,79 @@
+Raw output on the verified commit. ANSI codes and scratch paths removed. Brain API and Hermes are real processes with synthetic data. qr-path is qr-e2e.mjs without its line 48 and with the last of two equal buttons selected.
+
+===== fe-console =====
+$ timeout 100 node tests/e2e/ghost-browser.mjs console <scratch>/final/shots
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:16:53Z
+PASS console · unpaired session is BLOCKED without data
+PASS console · LIVE read of the real Brain API · 2 memories, 1 source relations
+PASS console · simulation leaves the whole database unchanged · 33 rows, SHA-256 92043465cb848e4682d095b842f575030c75ee6ac800ea1b0cb082a56b4b79a5
+PASS console · token never reaches the browser
+PASS console · hosting without a Brain API is OFFLINE
+PASS console · lost connection shows OFFLINE without data
+PASS console · automatic rotation
+PASS console · rotation by drag
+PASS console · zoom by wheel
+PASS console · zoom button
+PASS console · touch rotation
+PASS console · keyboard rotation
+VISUAL {"surface":"console","viewport":"1920x1080","alignedBy":0,"original":"1610x1435","component":"1610x1435","maxChannelDifference":28,"pixelsOver2":132,"share":0.0000571342004458199}
+VISUAL {"surface":"console","viewport":"1440x900","alignedBy":0,"original":"1390x1435","component":"1390x1435","maxChannelDifference":28,"pixelsOver2":133,"share":0.00006667836462537288}
+VISUAL {"surface":"console","viewport":"768x1024","alignedBy":0,"original":"718x2022","component":"718x2022","maxChannelDifference":27,"pixelsOver2":130,"share":0.00008954426103942979}
+VISUAL {"surface":"console","viewport":"390x844","alignedBy":0,"original":"390x3117","component":"390x3117","maxChannelDifference":6,"pixelsOver2":22,"share":0.00001809761193784293}
+VISUAL {"surface":"console","viewport":"360x800","alignedBy":0,"original":"360x3225","component":"360x3225","maxChannelDifference":6,"pixelsOver2":19,"share":0.00001636520241171404}
+PASS console · 5 resolutions match the original
+PASS console · node click opens the inspector with provenance · Przegląd wymagań
+PASS console · search, source filters and empty result
+PASS console · history and provenance
+PASS console · connection simulation without duplicates
+PASS console · invalid JSON and Markdown rejected
+PASS console · hostile content shown as text, not executed
+PASS console · valid Markdown, oversized file rejected, Escape closes the dialog
+PASS console · export, reset and re-import
+RESULT console PASS
+EXIT CODE 0
+
+===== fe-hermes =====
+$ timeout 110 node tests/e2e/ghost-browser.mjs hermes <scratch>/final/shots
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:16:53Z
+PASS hermes · plugin backend needs a dashboard session · HTTP 401
+PASS hermes · LIVE read of the real Brain API · 2 memories, 1 source relations
+PASS hermes · simulation leaves the whole database unchanged · 33 rows, SHA-256 0f12434819f435b70e3f96d658b7cdcde3dd53389cd621dc102b50cace5fa069
+PASS hermes · token never reaches the browser
+PASS hermes · PL/EN switch, remembered after reload
+PASS hermes · rotation by drag
+PASS hermes · zoom by wheel
+PASS hermes · zoom button
+PASS hermes · keyboard rotation
+PASS hermes · node click opens the inspector with provenance · Podsumowanie sesji
+PASS hermes · automatic rotation
+PASS hermes · search, source filters and empty result
+PASS hermes · history and provenance
+PASS hermes · touch rotation
+PASS hermes · connection simulation without duplicates
+VISUAL {"surface":"hermes","viewport":"1920x1080","alignedBy":0.75,"original":"1625x1435","component":"1625x1435","maxChannelDifference":8,"pixelsOver2":20,"share":0.000008576789064593942}
+VISUAL {"surface":"hermes","viewport":"1440x900","alignedBy":0.75,"original":"1145x1463","component":"1145x1463","maxChannelDifference":8,"pixelsOver2":8,"share":0.0000047757344930408595}
+VISUAL {"surface":"hermes","viewport":"768x1024","alignedBy":0.75,"original":"713x2022","component":"713x2022","maxChannelDifference":27,"pixelsOver2":36,"share":0.00002497076339785501}
+VISUAL {"surface":"hermes","viewport":"390x844","alignedBy":0.5,"original":"357x3225","component":"357x3225","maxChannelDifference":10,"pixelsOver2":58,"share":0.00005037673984322411}
+VISUAL {"surface":"hermes","viewport":"360x800","alignedBy":0.5,"original":"327x3266","component":"327x3266","maxChannelDifference":9,"pixelsOver2":14,"share":0.000013108835167633912}
+PASS hermes · 5 resolutions match the original
+PASS hermes · invalid JSON and Markdown rejected
+PASS hermes · hostile content shown as text, not executed
+PASS hermes · valid Markdown, oversized file rejected, Escape closes the dialog
+PASS hermes · export, reset and re-import
+RESULT hermes PASS
+EXIT CODE 0
+
+===== fe-hermes-access =====
+$ timeout 110 node tests/e2e/ghost-browser.mjs hermes:access <scratch>/final/shots
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:16:53Z
+PASS hermes · plugin backend needs a dashboard session · HTTP 401
+PASS hermes · foreign project is BLOCKED without data
+PASS hermes · lost connection shows OFFLINE without data
+RESULT hermes PASS
+EXIT CODE 0
+
+===== qr-path =====
+$ env N8_TEST_WEB_PORT=4423 node ui/starter/tests/zz-qr.mjs
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:17:29Z
+QR_E2E_PASS {"status":"PASS","kodow_w_duzym":4,"zadan_z_trescia":0,"bledow_strony":0,"przegladarka":"159.0.8154.112"}
+EXIT CODE 0
