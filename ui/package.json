@@ -12,7 +12,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:web": "node build-web.mjs"
+    "build:web": "node build-web.mjs",
+    "build:plugin": "vite build --config ghost-plugin.config.ts"
   },
   "overrides": {
     "rolldown": "1.2.1",

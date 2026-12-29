@@ -2,6 +2,7 @@ import { Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n";
 
 interface Brain {
   pts: Float32Array;
@@ -94,6 +95,7 @@ const START_X = 0.18;
 
 /** Obracający się mózg z cząsteczek i synaps — Canvas 2D z własną projekcją 3D. */
 export function ParticleBrain({ className }: { className?: string }) {
+  const t = useT();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pausedRef = useRef(false);
   const rot = useRef({ x: START_X, y: START_Y });
@@ -312,15 +314,15 @@ export function ParticleBrain({ className }: { className?: string }) {
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label="Dekoracyjna animacja mózgu, niezależna od danych użytkownika"
+        aria-label={t("Dekoracyjna animacja mózgu, niezależna od danych użytkownika")}
         className="absolute inset-0 size-full cursor-grab touch-pan-y active:cursor-grabbing"
       />
-      <p className="pointer-events-none absolute bottom-1 left-1 max-w-[65%] rounded bg-background/80 px-2 py-1 text-[10px] text-muted-foreground">Animacja poglądowa. Zapisane źródła i relacje sprawdzisz w panelu pamięci.</p>
+      <p className="pointer-events-none absolute bottom-1 left-1 max-w-[65%] rounded bg-background/80 px-2 py-1 text-[10px] text-muted-foreground">{t("Animacja poglądowa. Zapisane źródła i relacje sprawdzisz w panelu pamięci.")}</p>
       <div className="absolute bottom-1 right-1 flex gap-2 opacity-0 focus-within:opacity-100 pointer-events-none">
-        <button type="button" onClick={toggle} className={control} aria-label={paused ? "Wznów animację" : "Wstrzymaj animację"}>
+        <button type="button" onClick={toggle} className={control} aria-label={paused ? t("Wznów animację") : t("Wstrzymaj animację")}>
           {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
         </button>
-        <button type="button" onClick={restart} className={control} aria-label="Uruchom animację od początku">
+        <button type="button" onClick={restart} className={control} aria-label={t("Uruchom animację od początku")}>
           <RotateCcw className="size-4" />
         </button>
       </div>

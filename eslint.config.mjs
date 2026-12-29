@@ -12,6 +12,7 @@ export default tseslint.config(
       "coverage",
       "ui/**",
       "scripts/*.mjs",
+      "plugins/neurosa-memory/dashboard/index.js",
       "*.config.*",
       "apps/*/*.config.*",
     ],

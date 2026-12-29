@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { QrCode } from "lucide-react";
 
 import { btnClass } from "@/components/neurosa/ui";
+import { useT } from "@/lib/i18n";
 
 /**
  * Parowanie telefonu z NeurOSA kodem QR — pod mózgiem na landingu.
@@ -10,12 +11,14 @@ import { btnClass } from "@/components/neurosa/ui";
  * QR pokazuje się dopiero po kliknięciu przycisku.
  */
 export function PairQr() {
+  const t = useT();
   const [base, setBase] = useState("http://127.0.0.1:8790");
   const [qrSvg, setQrSvg] = useState("");
   const [code, setCode] = useState("");
-  const [status, setStatus] = useState(
+  const [status, setText] = useState<Parameters<typeof t>>([
     "Otwórz tę stronę na komputerze z bazą NeurOSA i kliknij przycisk.",
-  );
+  ]);
+  const setStatus = (...text: Parameters<typeof t>) => setText(text);
   const [tone, setTone] = useState<"muted" | "ok" | "warn">("muted");
   const [busy, setBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -75,19 +78,15 @@ export function PairQr() {
       codeRef.current = d.code;
       setCode(d.code);
       setQrSvg(d.qrSvg);
-      setStatus(
-        "Kod ważny do " +
-          new Date(d.expiresAt ?? Date.now()).toLocaleTimeString("pl-PL") +
-          " — zeskanuj go telefonem.",
-      );
+      setStatus("Kod ważny do {time} — zeskanuj go telefonem.", {
+        time: new Date(d.expiresAt ?? Date.now()).toLocaleTimeString("pl-PL"),
+      });
       setTone("muted");
       void poll();
     } catch (e) {
       setStatus(
-        "Nie dosięgam serwera parowania na komputerze (" +
-          base +
-          "). Odpal na PC Start-OSAProof / pair-computer i kliknij jeszcze raz. " +
-          (e instanceof Error ? e.message : ""),
+        "Nie dosięgam serwera parowania na komputerze ({base}). Odpal na PC Start-OSAProof / pair-computer i kliknij jeszcze raz. {error}",
+        { base, error: e instanceof Error ? e.message : "" },
       );
       setTone("warn");
     } finally {
@@ -97,7 +96,7 @@ export function PairQr() {
 
   return (
     <div className="mx-auto mt-4 w-full max-w-sm text-center">
-      <p className="label-mono text-primary">Parowanie telefonu</p>
+      <p className="label-mono text-primary">{t("Parowanie telefonu")}</p>
       <button
         type="button"
         disabled={busy}
@@ -105,7 +104,7 @@ export function PairQr() {
         className={btnClass("primary", "mt-3 min-h-12 px-5 text-sm sm:px-6 sm:text-base")}
       >
         <QrCode />
-        {busy ? "Przygotowuję kod…" : qrSvg ? "Wygeneruj nowy kod QR" : "Wygeneruj kod QR"}
+        {busy ? t("Przygotowuję kod…") : qrSvg ? t("Wygeneruj nowy kod QR") : t("Wygeneruj kod QR")}
       </button>
       {qrSvg && (
         <div className="mx-auto mt-4 w-full max-w-[240px] rounded-xl bg-white p-3">
@@ -128,16 +127,17 @@ export function PairQr() {
               : "text-muted-foreground")
         }
       >
-        {status}
+        {t(...status)}
       </p>
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-        1. Kliknij „Wygeneruj kod QR”. 2. Zeskanuj kod telefonem (apka OSA Proof → Podpinki → MCP
-        NeurOSA). 3. Gotowe — połączone. Kod ważny 10 minut, tokenu w QR nie ma.
+        {t(
+          "1. Kliknij „Wygeneruj kod QR”. 2. Zeskanuj kod telefonem (apka OSA Proof → Podpinki → MCP NeurOSA). 3. Gotowe — połączone. Kod ważny 10 minut, tokenu w QR nie ma.",
+        )}
       </p>
       <details className="mt-3 text-left text-xs text-muted-foreground">
-        <summary>Dla deva: adres serwera parowania na komputerze</summary>
+        <summary>{t("Dla deva: adres serwera parowania na komputerze")}</summary>
         <p className="mt-2">
-          Domyślnie <code>http://127.0.0.1:8790</code> (pair-computer / Start-OSAProof).
+          {t("Domyślnie")} <code>http://127.0.0.1:8790</code> (pair-computer / Start-OSAProof).
         </p>
         <input
           className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:border-primary focus-visible:outline-hidden"

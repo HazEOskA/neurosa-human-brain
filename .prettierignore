@@ -4,3 +4,6 @@ ui/
 scripts/*.mjs
 # Benchmark bytes are shared with the runtime/browser corpus and hash evidence.
 benchmarks/n8/fixtures/
+# The original Ghost Memory Lab stays byte-identical; the plugin bundle is generated.
+packages/neurosa-ghost-ui/reference/
+plugins/neurosa-memory/dashboard/index.js

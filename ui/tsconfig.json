@@ -33,6 +33,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@neurosa/brain-visualization": ["../packages/neurosa-brain-visualization/src/index.ts"],
+      "@neurosa/ghost-ui": ["../packages/neurosa-ghost-ui/src/index.ts"],
       "@react-three/drei": ["./node_modules/@react-three/drei"],
       "@react-three/fiber": ["./node_modules/@react-three/fiber"]
     }

@@ -13,6 +13,9 @@ const sharedResolve = {
     "@neurosa/brain-visualization": fileURLToPath(
       new URL("../packages/neurosa-brain-visualization/src/index.ts", import.meta.url),
     ),
+    "@neurosa/ghost-ui": fileURLToPath(
+      new URL("../packages/neurosa-ghost-ui/src/index.ts", import.meta.url),
+    ),
   },
   dedupe: ["react", "react-dom", "three", "@react-three/fiber", "@react-three/drei"],
 };

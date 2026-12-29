@@ -1,0 +1,276 @@
+import type { Lang } from "./strings";
+import type { GhostEdge, GhostMemory } from "./types";
+import { STRINGS } from "./strings";
+
+type Row = readonly [string, string, string, string, readonly string[]];
+
+/** Synthetic memories. The Polish rows are the original data set, unchanged. */
+const ROWS: Record<Lang, readonly Row[]> = {
+  pl: [
+    [
+      "m01",
+      "Architektura pamięci",
+      "Notatki",
+      "Pamięć krótkoterminowa i długoterminowa są rozdzielone. Graf przechowuje kontekst i powiązania projektu.",
+      ["pamięć", "architektura", "graf"],
+    ],
+    [
+      "m02",
+      "Kontrakt Brain API",
+      "GitHub",
+      "Kontrakt interfejsu pamięci określa zapis, odczyt, izolację projektu oraz metadane pochodzenia.",
+      ["pamięć", "api", "izolacja"],
+    ],
+    [
+      "m03",
+      "Decyzja o trybie offline",
+      "Dokumenty",
+      "Laboratorium testowe działa bez Brain API i bez zapisu produkcyjnego. Eksport pozostaje lokalny.",
+      ["offline", "pamięć", "test"],
+    ],
+    [
+      "m04",
+      "Raport agenta badawczego",
+      "Agent",
+      "Syntetyczny raport: agent odczytuje kontekst projektu przed wykonaniem zadania i zwraca źródło wspomnienia.",
+      ["agent", "kontekst", "projekt"],
+    ],
+    [
+      "m05",
+      "Weryfikacja importu",
+      "GitHub",
+      "Przypadki testowe obejmują Markdown, JSON, duplikaty oraz niepoprawne dane.",
+      ["test", "import", "json"],
+    ],
+    [
+      "m06",
+      "Notatka o pochodzeniu",
+      "Notatki",
+      "Każde wspomnienie ma źródło, datę, identyfikator oraz informację o tym, czy pochodzi z demonstracji.",
+      ["źródło", "pochodzenie", "pamięć"],
+    ],
+    [
+      "m07",
+      "Przegląd wymagań",
+      "Gmail",
+      "Przykładowa wiadomość: potrzebny jest odczyt historii, filtrowanie źródeł i wyszukiwanie pełnotekstowe.",
+      ["źródło", "historia", "wyszukiwanie"],
+    ],
+    [
+      "m08",
+      "Separacja projektów",
+      "Dokumenty",
+      "Konteksty projektów nie powinny mieszać się bez jawnej decyzji. Izolacja i kontrola dostępu mają pierwszeństwo.",
+      ["izolacja", "projekt", "kontekst"],
+    ],
+    [
+      "m09",
+      "Eksperyment relacji",
+      "Agent",
+      "Symulacja tworzy połączenia na podstawie wspólnych słów i tagów. Wynik wymaga niezależnej oceny.",
+      ["graf", "symulacja", "pamięć"],
+    ],
+    [
+      "m10",
+      "Plan testów regresji",
+      "GitHub",
+      "Testy regresji potwierdzają działanie importu, historii, filtrów i eksportu danych sesji.",
+      ["test", "import", "historia"],
+    ],
+    [
+      "m11",
+      "Wspomnienie o Human Gate",
+      "Notatki",
+      "Zapis rzeczywisty wymaga autoryzacji właściciela. Symulacja nie jest dowodem zapisu w systemie.",
+      ["autoryzacja", "symulacja", "pamięć"],
+    ],
+    [
+      "m12",
+      "Podsumowanie sesji",
+      "Gmail",
+      "Przykładowe podsumowanie: agent przedstawia wynik testu, pochodzenie danych i ograniczenia integracji.",
+      ["agent", "test", "pochodzenie"],
+    ],
+    [
+      "m13",
+      "Model grafu",
+      "Dokumenty",
+      "Graf reprezentuje wspomnienia jako węzły; relacje łączą powiązane treści i ułatwiają eksplorację.",
+      ["graf", "architektura", "pamięć"],
+    ],
+    [
+      "m14",
+      "Import plików lokalnych",
+      "Agent",
+      "Przykładowy proces: odczyt Markdown i JSON w przeglądarce bez przesyłania treści.",
+      ["import", "offline", "json"],
+    ],
+    [
+      "m15",
+      "Protokół eksportu",
+      "GitHub",
+      "Eksport JSON obejmuje węzły, relacje i historię sesji; Markdown służy do czytelnego przeglądu.",
+      ["json", "eksport", "historia"],
+    ],
+    [
+      "m16",
+      "Widok hologramu",
+      "Notatki",
+      "Interaktywny hologram 3D pozwala obracać graf, przybliżać oraz wybierać węzły pamięci.",
+      ["graf", "pamięć", "interfejs"],
+    ],
+  ],
+  en: [
+    [
+      "m01",
+      "Memory architecture",
+      "Notes",
+      "Short-term and long-term memory are separated. The graph stores project context and relations.",
+      ["memory", "architecture", "graph"],
+    ],
+    [
+      "m02",
+      "Brain API contract",
+      "GitHub",
+      "The memory interface contract defines writing, reading, project isolation and provenance metadata.",
+      ["memory", "api", "isolation"],
+    ],
+    [
+      "m03",
+      "Offline mode decision",
+      "Documents",
+      "The test lab works without the Brain API and without production writes. Export stays local.",
+      ["offline", "memory", "test"],
+    ],
+    [
+      "m04",
+      "Research agent report",
+      "Agent",
+      "Synthetic report: the agent reads the project context before a task and returns the source of the memory.",
+      ["agent", "context", "project"],
+    ],
+    [
+      "m05",
+      "Import verification",
+      "GitHub",
+      "Test cases cover Markdown, JSON, duplicates and invalid data.",
+      ["test", "import", "json"],
+    ],
+    [
+      "m06",
+      "Provenance note",
+      "Notes",
+      "Every memory has a source, a date, an identifier and a flag telling whether it comes from the demonstration.",
+      ["source", "provenance", "memory"],
+    ],
+    [
+      "m07",
+      "Requirements review",
+      "Gmail",
+      "Example message: history reading, source filtering and full-text search are needed.",
+      ["source", "history", "search"],
+    ],
+    [
+      "m08",
+      "Project separation",
+      "Documents",
+      "Project contexts should not mix without an explicit decision. Isolation and access control take precedence.",
+      ["isolation", "project", "context"],
+    ],
+    [
+      "m09",
+      "Relation experiment",
+      "Agent",
+      "The simulation creates connections from shared words and tags. The result needs independent assessment.",
+      ["graph", "simulation", "memory"],
+    ],
+    [
+      "m10",
+      "Regression test plan",
+      "GitHub",
+      "Regression tests confirm that import, history, filters and session data export work.",
+      ["test", "import", "history"],
+    ],
+    [
+      "m11",
+      "Human Gate memory",
+      "Notes",
+      "A real write needs the owner's authorization. A simulation is not proof of a write in the system.",
+      ["authorization", "simulation", "memory"],
+    ],
+    [
+      "m12",
+      "Session summary",
+      "Gmail",
+      "Example summary: the agent presents the test result, the data provenance and the integration limits.",
+      ["agent", "test", "provenance"],
+    ],
+    [
+      "m13",
+      "Graph model",
+      "Documents",
+      "The graph represents memories as nodes; relations link related content and ease exploration.",
+      ["graph", "architecture", "memory"],
+    ],
+    [
+      "m14",
+      "Local file import",
+      "Agent",
+      "Example process: reading Markdown and JSON in the browser without sending the content.",
+      ["import", "offline", "json"],
+    ],
+    [
+      "m15",
+      "Export protocol",
+      "GitHub",
+      "JSON export covers nodes, relations and session history; Markdown is for readable review.",
+      ["json", "export", "history"],
+    ],
+    [
+      "m16",
+      "Hologram view",
+      "Notes",
+      "The interactive 3D hologram lets you rotate the graph, zoom in and select memory nodes.",
+      ["graph", "memory", "interface"],
+    ],
+  ],
+};
+const PAIRS: readonly (readonly [string, string])[] = [
+  ["m01", "m02"],
+  ["m01", "m13"],
+  ["m01", "m06"],
+  ["m02", "m08"],
+  ["m03", "m14"],
+  ["m03", "m11"],
+  ["m04", "m08"],
+  ["m04", "m12"],
+  ["m05", "m10"],
+  ["m05", "m14"],
+  ["m06", "m07"],
+  ["m06", "m12"],
+  ["m07", "m10"],
+  ["m09", "m13"],
+  ["m09", "m11"],
+  ["m10", "m15"],
+  ["m13", "m16"],
+  ["m14", "m15"],
+  ["m01", "m09"],
+  ["m07", "m15"],
+];
+
+export function demoMemories(lang: Lang): GhostMemory[] {
+  return ROWS[lang].map(([id, title, source, content, tags], i) => ({
+    id,
+    title,
+    source,
+    content,
+    tags: [...tags],
+    createdAt: new Date(Date.UTC(2026, 11, 15 + (i % 12), 8 + (i % 9))).toISOString(),
+    origin: "synthetic",
+    provenance: STRINGS[lang].demoProvenance,
+  }));
+}
+
+export function demoEdges(): GhostEdge[] {
+  return PAIRS.map(([a, b]) => ({ a, b, kind: "demo", score: null }));
+}

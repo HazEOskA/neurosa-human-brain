@@ -17,6 +17,7 @@ export default defineConfig({
         __dirname,
         "../packages/neurosa-brain-visualization/src/index.ts",
       ),
+      "@neurosa/ghost-ui": path.resolve(__dirname, "../packages/neurosa-ghost-ui/src/index.ts"),
     },
     dedupe: ["react", "react-dom", "three", "@react-three/fiber", "@react-three/drei"],
   },

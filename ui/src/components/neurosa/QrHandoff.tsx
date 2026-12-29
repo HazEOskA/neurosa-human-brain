@@ -10,12 +10,14 @@ import {
   type HandoffAgent,
   type HandoffDoc,
 } from "@/lib/qr-handoff";
+import { useT } from "@/lib/i18n";
 import { Btn, fieldClass } from "./ui";
 
 const LOOPBACK = /^(localhost|127\.|\[::1\])/;
 
 /** Krok 4: wybrane dokumenty z IndexedDB jako kod QR (lub kilka) dla drugiego urządzenia. */
 export function QrHandoff({ ids }: { ids: string[] }) {
+  const t = useT();
   const [agent, setAgent] = useState("chatgpt");
   const [custom, setCustom] = useState("");
   const [urls, setUrls] = useState<string[]>([]);
@@ -82,15 +84,18 @@ export function QrHandoff({ ids }: { ids: string[] }) {
   return (
     <article id="memory-qr" className="panel min-w-0 scroll-mt-24 space-y-3 p-5">
       <h3 className="flex items-center gap-2 text-lg font-semibold">
-        <QrCode className="size-5 text-primary" /> 4. Przenieś pamięć na telefon i do swojego agenta
+        <QrCode className="size-5 text-primary" />{" "}
+        {t("4. Przenieś pamięć na telefon i do swojego agenta")}
       </h3>
       <p className="text-sm text-muted-foreground">
-        Zeskanuj kod aparatem telefonu. NeurOSA zapisze wybrane dokumenty w przeglądarce telefonu,
-        przygotuje z nich plik i zaprowadzi do wybranego agenta. Wybrano dokumentów: {ids.length}.
+        {t(
+          "Zeskanuj kod aparatem telefonu. NeurOSA zapisze wybrane dokumenty w przeglądarce telefonu, przygotuje z nich plik i zaprowadzi do wybranego agenta.",
+        )}{" "}
+        {t("Wybrano dokumentów: {n}.", { n: ids.length })}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-xs">
-          Twój agent
+          {t("Twój agent")}
           <select
             className={fieldClass}
             value={agent}
@@ -102,12 +107,12 @@ export function QrHandoff({ ids }: { ids: string[] }) {
                 {a.name}
               </option>
             ))}
-            <option value="custom">Własny agent (adres)</option>
+            <option value="custom">{t("Własny agent (adres)")}</option>
           </select>
         </label>
         {agent === "custom" && (
           <label className="grid gap-1 text-xs">
-            Adres agenta
+            {t("Adres agenta")}
             <input
               className={fieldClass}
               type="url"
@@ -125,29 +130,29 @@ export function QrHandoff({ ids }: { ids: string[] }) {
           disabled={busy || !ids.length || (agent === "custom" && !custom.trim())}
           onClick={() => void generate()}
         >
-          <QrCode /> Wygeneruj kod QR
+          <QrCode /> {t("Wygeneruj kod QR")}
         </Btn>
         <Btn variant="outline" disabled={busy || !ids.length} onClick={() => void file()}>
-          <Download /> Pobierz plik
+          <Download /> {t("Pobierz plik")}
         </Btn>
       </div>
       {!ids.length && (
         <p className="text-sm text-muted-foreground">
-          Zaznacz dokumenty w kroku 3, aby wygenerować kod.
+          {t("Zaznacz dokumenty w kroku 3, aby wygenerować kod.")}
         </p>
       )}
       {urls.length > 0 && (
         <div className="grid justify-items-center gap-3 rounded-lg border border-border bg-background p-4">
           {typeof window !== "undefined" && LOOPBACK.test(window.location.host) && (
             <p className="text-sm text-warning">
-              Ta strona działa pod adresem lokalnym. Telefon nie otworzy tego kodu.
+              {t("Ta strona działa pod adresem lokalnym. Telefon nie otworzy tego kodu.")}
             </p>
           )}
           {image && (
             <img
               src={image}
               data-testid="qr-image"
-              alt={`Kod QR ${at + 1} z ${urls.length}`}
+              alt={t("Kod QR {n} z {total}", { n: at + 1, total: urls.length })}
               className="aspect-square w-full max-w-sm rounded-md bg-white"
             />
           )}
@@ -156,18 +161,18 @@ export function QrHandoff({ ids }: { ids: string[] }) {
               <div className="flex items-center gap-3">
                 <Btn
                   variant="outline"
-                  aria-label="Poprzedni kod"
+                  aria-label={t("Poprzedni kod")}
                   disabled={at === 0}
                   onClick={() => setAt(at - 1)}
                 >
                   <ChevronLeft />
                 </Btn>
                 <strong data-testid="qr-count" className="font-mono text-sm">
-                  Kod {at + 1} z {urls.length}
+                  {t("Kod {n} z {total}", { n: at + 1, total: urls.length })}
                 </strong>
                 <Btn
                   variant="outline"
-                  aria-label="Następny kod"
+                  aria-label={t("Następny kod")}
                   disabled={at === urls.length - 1}
                   onClick={() => setAt(at + 1)}
                 >
@@ -175,18 +180,19 @@ export function QrHandoff({ ids }: { ids: string[] }) {
                 </Btn>
               </div>
               <p className="text-center text-sm text-muted-foreground">
-                Zeskanuj wszystkie kody po kolei. Telefon sam złoży je w całość.
+                {t("Zeskanuj wszystkie kody po kolei. Telefon sam złoży je w całość.")}
               </p>
             </>
           )}
           <p className="text-center text-xs text-warning">
-            Kod zawiera treść dokumentów i nie jest szyfrowany. Kto go zeskanuje lub sfotografuje,
-            ten ją odczyta.
+            {t(
+              "Kod zawiera treść dokumentów i nie jest szyfrowany. Kto go zeskanuje lub sfotografuje, ten ją odczyta.",
+            )}
           </p>
         </div>
       )}
       <p role="status" aria-live="polite" className="text-sm text-warning empty:hidden">
-        {msg}
+        {t(msg)}
       </p>
     </article>
   );

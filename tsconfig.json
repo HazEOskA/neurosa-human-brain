@@ -41,7 +41,8 @@
       "@neurosa/connect": ["packages/neurosa-connect/src/index.ts"],
       "@neurosa/connect/tools": ["packages/neurosa-connect/src/tools.ts"],
       "@neurosa/ingest": ["packages/neurosa-ingest/src/index.ts"],
-      "@neurosa/brain-visualization": ["packages/neurosa-brain-visualization/src/index.ts"]
+      "@neurosa/brain-visualization": ["packages/neurosa-brain-visualization/src/index.ts"],
+      "@neurosa/ghost-ui": ["packages/neurosa-ghost-ui/src/index.ts"]
     },
     "types": ["node", "vitest/globals"]
   },

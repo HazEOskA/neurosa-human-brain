@@ -1,0 +1,10 @@
+{
+  "name": "neurosa-memory",
+  "label": "Ghost Memory Lab",
+  "description": "Read-only NeurOSA memory graph with demo and local simulation modes.",
+  "icon": "Brain",
+  "version": "0.1.0",
+  "tab": { "path": "/neurosa-ghost", "position": "end" },
+  "entry": "index.js",
+  "api": "plugin_api.py"
+}
