@@ -265,7 +265,7 @@ export function mountGhostLab(container: HTMLElement, options: GhostLabOptions =
 
   function renderState(): void {
     if (view.state !== "ready") {
-      $("labStatus").textContent = t.states[view.state];
+      $("labStatus").textContent = $("liveLabel").textContent = t.states[view.state];
       const code = view.code ? ` (${view.code})` : "";
       $("labNotice").replaceChildren(
         el("strong", t.states[view.state]),

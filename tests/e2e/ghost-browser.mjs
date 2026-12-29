@@ -160,7 +160,7 @@ async function resolutions(url, prepare = async () => {}, lang) {
       await page.locator("#nodeList .node-row").nth(15).waitFor();
       assert.ok((await width(page)) <= 0, "horizontal overflow at " + size);
       await page.waitForTimeout(300);
-      await page.locator(".ghost-root").scrollIntoViewIfNeeded();
+      await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({
         path: join(evidence, `${surface}-${size.join("x")}.png`),
         fullPage: true,
@@ -475,6 +475,7 @@ async function lost(page) {
   await page.locator("#readState[data-state=offline]").waitFor({ timeout: 30000 });
   assert.equal((await stat(page))[0], "0");
   assert.ok((await page.locator("#labNotice").innerText()).startsWith("OFFLINE"));
+  assert.equal(await page.locator("#liveLabel").innerText(), "OFFLINE");
   assert.ok(!(await page.locator(".ghost-root").innerText()).includes("GHOST_CEL"));
   await page.screenshot({ path: join(evidence, `${surface}-offline.png`), fullPage: true });
   pass("lost connection shows OFFLINE without data");
