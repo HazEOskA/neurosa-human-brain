@@ -1,0 +1,152 @@
+[
+  {
+    "surface": "landing",
+    "viewport": "1920x1080",
+    "alignedBy": 0,
+    "original": "1920x1435",
+    "component": "1920x1435",
+    "maxChannelDifference": 37,
+    "pixelsOver2": 85,
+    "share": 3.085075493612079e-5
+  },
+  {
+    "surface": "landing",
+    "viewport": "1440x900",
+    "alignedBy": 0,
+    "original": "1440x1435",
+    "component": "1440x1435",
+    "maxChannelDifference": 37,
+    "pixelsOver2": 85,
+    "share": 4.113433991482772e-5
+  },
+  {
+    "surface": "landing",
+    "viewport": "768x1024",
+    "alignedBy": 0.625,
+    "original": "768x2006",
+    "component": "768x2006",
+    "maxChannelDifference": 12,
+    "pixelsOver2": 23,
+    "share": 1.492917082087072e-5
+  },
+  {
+    "surface": "landing",
+    "viewport": "390x844",
+    "alignedBy": 0.594,
+    "original": "390x3117",
+    "component": "390x3117",
+    "maxChannelDifference": 6,
+    "pixelsOver2": 22,
+    "share": 1.809761193784293e-5
+  },
+  {
+    "surface": "landing",
+    "viewport": "360x800",
+    "alignedBy": 0.141,
+    "original": "360x3225",
+    "component": "360x3225",
+    "maxChannelDifference": 4,
+    "pixelsOver2": 2,
+    "share": 1.722652885443583e-6
+  },
+  {
+    "surface": "console",
+    "viewport": "1920x1080",
+    "alignedBy": 0,
+    "original": "1610x1435",
+    "component": "1610x1435",
+    "maxChannelDifference": 28,
+    "pixelsOver2": 132,
+    "share": 5.71342004458199e-5
+  },
+  {
+    "surface": "console",
+    "viewport": "1440x900",
+    "alignedBy": 0,
+    "original": "1390x1435",
+    "component": "1390x1435",
+    "maxChannelDifference": 28,
+    "pixelsOver2": 133,
+    "share": 6.667836462537288e-5
+  },
+  {
+    "surface": "console",
+    "viewport": "768x1024",
+    "alignedBy": 0,
+    "original": "718x2022",
+    "component": "718x2022",
+    "maxChannelDifference": 27,
+    "pixelsOver2": 130,
+    "share": 8.954426103942979e-5
+  },
+  {
+    "surface": "console",
+    "viewport": "390x844",
+    "alignedBy": 0,
+    "original": "390x3117",
+    "component": "390x3117",
+    "maxChannelDifference": 6,
+    "pixelsOver2": 22,
+    "share": 1.809761193784293e-5
+  },
+  {
+    "surface": "console",
+    "viewport": "360x800",
+    "alignedBy": 0,
+    "original": "360x3225",
+    "component": "360x3225",
+    "maxChannelDifference": 6,
+    "pixelsOver2": 19,
+    "share": 1.636520241171404e-5
+  },
+  {
+    "surface": "hermes",
+    "viewport": "1920x1080",
+    "alignedBy": 0.75,
+    "original": "1625x1435",
+    "component": "1625x1435",
+    "maxChannelDifference": 8,
+    "pixelsOver2": 20,
+    "share": 8.576789064593942e-6
+  },
+  {
+    "surface": "hermes",
+    "viewport": "1440x900",
+    "alignedBy": 0.75,
+    "original": "1145x1463",
+    "component": "1145x1463",
+    "maxChannelDifference": 8,
+    "pixelsOver2": 8,
+    "share": 4.7757344930408595e-6
+  },
+  {
+    "surface": "hermes",
+    "viewport": "768x1024",
+    "alignedBy": 0.75,
+    "original": "713x2022",
+    "component": "713x2022",
+    "maxChannelDifference": 27,
+    "pixelsOver2": 36,
+    "share": 2.497076339785501e-5
+  },
+  {
+    "surface": "hermes",
+    "viewport": "390x844",
+    "alignedBy": 0.5,
+    "original": "357x3225",
+    "component": "357x3225",
+    "maxChannelDifference": 10,
+    "pixelsOver2": 58,
+    "share": 5.037673984322411e-5
+  },
+  {
+    "surface": "hermes",
+    "viewport": "360x800",
+    "alignedBy": 0.5,
+    "original": "327x3266",
+    "component": "327x3266",
+    "maxChannelDifference": 9,
+    "pixelsOver2": 14,
+    "share": 1.3108835167633912e-5
+  }
+]

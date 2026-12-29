@@ -1,0 +1,13 @@
+// Cloudflare Workers Builds runs `wrangler preview` for branches and `wrangler deploy` for main.
+// The public website only: no Brain API, no memory, no secrets, no paid bindings.
+{
+  "name": "neurosa",
+  "compatibility_date": "2026-12-28",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "ui/.output/server/index.mjs",
+  "no_bundle": true,
+  "rules": [{ "type": "ESModule", "globs": ["**/*.mjs", "**/*.js"] }],
+  "assets": { "directory": "ui/.output/public", "binding": "ASSETS" },
+  "build": { "command": "npm run build:cloudflare" },
+  "previews": {},
+}

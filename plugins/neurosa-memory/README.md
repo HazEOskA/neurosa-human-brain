@@ -80,6 +80,27 @@ is merged).
 If the brain is down, `prefetch` returns an empty string and tool calls return
 a JSON error; the rest of Hermes keeps working.
 
+## Dashboard: Ghost Memory Lab
+
+`hermes dashboard` shows a **Ghost Memory Lab** tab with the same component as the
+NeurOSA site and console. It has three modes:
+
+- **Demo**: synthetic memories only.
+- **Memory read**: documents of `NEUROSA_PROJECT_ID`, read with GET requests. The token
+  stays in the dashboard process and is never sent to the browser.
+- **Simulation**: a local copy in the browser tab. Nothing is written to the Brain API.
+
+Reading needs a token that is limited to its own projects. A token that can read any
+project is refused with `BLOCKED (UNSCOPED_TOKEN)`. When the Brain API does not answer,
+the tab shows `OFFLINE` and no data.
+
+The page has its own PL/EN switch, because Hermes has no Polish interface. It uses the Web
+Dashboard plugin SDK. Hermes marks that dashboard as deprecated in favour of its Webapp and
+Desktop, whose plugin SDK is different; the page is not available there.
+
+`dashboard/index.js` is generated from `packages/neurosa-ghost-ui`. Rebuild it with
+`npm --prefix ui run build:plugin` after you change that package.
+
 ## Catalog
 
 This package is submitted as `neurosa-memory` in the Hermes plugin catalog

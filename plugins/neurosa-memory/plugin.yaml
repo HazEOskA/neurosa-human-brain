@@ -11,3 +11,6 @@ provides_tools:
   - neurosa_recall
   - neurosa_remember
   - neurosa_status
+optional_env:
+  - NEUROSA_API_URL
+  - NEUROSA_PROJECT_ID

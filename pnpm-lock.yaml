@@ -177,6 +177,8 @@ importers:
         specifier: workspace:*
         version: link:../neurosa-runtime-domain
 
+  packages/neurosa-ghost-ui: {}
+
   packages/neurosa-ingest:
     dependencies:
       "@neurosa/connect":

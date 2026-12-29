@@ -207,6 +207,10 @@ const client = new NeurosaConnect({
 const state = () => client.projectState(projectId);
 const { parseConversationExport } = await tsImport("./packages/neurosa-ingest/src/conversation-export.ts", manifest.href);
 keepStarting();
+const { probeBrainMemory, readBrainMemory, readFailure } = await tsImport("./packages/neurosa-ghost-ui/src/read.ts", manifest.href);
+keepStarting();
+// Ghost Lab: authorized GETs only. The token never leaves this process.
+const ghostGet = (path) => api(path).catch((e) => { throw readFailure(e.status ?? 0); });
 const memory = memoryBridge({ api, state, projectId, personal, parser: parseConversationExport });
 async function bridge(req, res, next) {
   if (!req.url.startsWith("/bridge/")) return next();
@@ -255,6 +259,10 @@ async function bridge(req, res, next) {
     if (req.url.startsWith("/bridge/agents/"))
       return send(200, await handle(req.url.slice("/bridge/agents/".length), b));
     if (req.url === "/bridge/contract") return send(200, { projectId, tools: connectTools() });
+    if (req.url === "/bridge/ghost" || req.url === "/bridge/ghost/probe") {
+      const read = req.url === "/bridge/ghost" ? readBrainMemory : probeBrainMemory;
+      return read(ghostGet, projectId).then((body) => send(200, body), (e) => send(e.state === "blocked" ? 403 : 503, { code: e.code ?? "UNAVAILABLE" }));
+    }
     if (req.url === "/bridge/state") return send(200, await state());
     if (req.url === "/bridge/read") {
       const result = await client.recall(b.query, 12000, { projectId, mode: "HISTORY" });

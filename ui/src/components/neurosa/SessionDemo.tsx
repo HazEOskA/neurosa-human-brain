@@ -8,6 +8,7 @@ import {
   SESSION2_QUESTION,
   type SessionResult,
 } from "@/lib/neurosa";
+import { useT } from "@/lib/i18n";
 import { isBlockedError, run, useNeurosa } from "@/lib/neurosa-store";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +26,7 @@ function failure(error: unknown): Shown {
 
 /** Symulator dwóch sesji — działa na prawdziwym, zapisanym stanie pamięci. */
 export function SessionDemo() {
+  const t = useT();
   const state = useNeurosa();
   const [withMemory, setWithMemory] = useState(true);
   const [first, setFirst] = useState<Shown | null>(null);
@@ -49,11 +51,11 @@ export function SessionDemo() {
 
   return (
     <div className="panel grid min-w-0 gap-6 p-5 sm:p-8">
-      <p className="label-mono text-primary">Demo / Przykład dwóch sesji</p>
+      <p className="label-mono text-primary">{t("Demo / Przykład dwóch sesji")}</p>
       <div className="grid min-w-0 gap-7 md:grid-cols-2">
         <article className="flex min-w-0 flex-col gap-4">
           <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-            <strong className="mr-2 font-semibold text-foreground">Sesja 1 · Agent sprzedaży</strong>
+            <strong className="mr-2 font-semibold text-foreground">{t("Sesja 1 · Agent sprzedaży")}</strong>
             <span>„{SESSION1_CONTENT}”</span>
           </p>
           <Btn
@@ -62,17 +64,17 @@ export function SessionDemo() {
             disabled={busy}
             onClick={() => exec(() => run((s, now) => runSession1(s, now)), setFirst)}
           >
-            <Save /> Sesja 1 · Zapisz decyzję sprzedaży
+            <Save /> {t("Sesja 1 · Zapisz decyzję sprzedaży")}
           </Btn>
           {first ? <Result result={first} testId="session1-result" /> : null}
         </article>
 
         <article className="flex min-w-0 flex-col gap-4">
           <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-            <strong className="mr-2 font-semibold text-foreground">Sesja 2 · Agent wdrożeniowy</strong>
+            <strong className="mr-2 font-semibold text-foreground">{t("Sesja 2 · Agent wdrożeniowy")}</strong>
             <span>„{SESSION2_QUESTION}”</span>
           </p>
-          <div role="group" aria-label="Tryb pamięci" className="flex gap-6">
+          <div role="group" aria-label={t("Tryb pamięci")} className="flex gap-6">
             {modes.map((m) => (
               <button
                 key={m.label}
@@ -89,7 +91,7 @@ export function SessionDemo() {
                     : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
-                {m.label}
+                {t(m.label)}
               </button>
             ))}
           </div>
@@ -99,13 +101,13 @@ export function SessionDemo() {
             disabled={busy}
             onClick={() => exec(() => run((s, now) => runSession2(s, withMemory, now)), setSecond)}
           >
-            <Play /> Sesja 2 · Odpal nowego agenta (czysty kontekst)
+            <Play /> {t("Sesja 2 · Odpal nowego agenta (czysty kontekst)")}
           </Btn>
           {second ? (
             <Result result={second} testId="session2-result" />
           ) : (
             <p className="text-sm text-muted-foreground">
-              Agent startuje bez treści z Sesji 1. {withMemory ? "Sam sięga do pamięci." : "Pamięć jest odłączona."}
+              {t("Agent startuje bez treści z Sesji 1.")} {withMemory ? t("Sam sięga do pamięci.") : t("Pamięć jest odłączona.")}
             </p>
           )}
         </article>
@@ -114,9 +116,9 @@ export function SessionDemo() {
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-4 font-mono text-[11px] text-muted-foreground">
         <Brain className="size-4 shrink-0 text-primary" />
         <span data-testid="memory-counts">
-          W pamięci: {state.neurons.length} neuronów · {state.synapses.length} synaps · {state.proofs.length} dowodów
+          {t("W pamięci: {n} neuronów · {s} synaps · {p} dowodów", { n: state.neurons.length, s: state.synapses.length, p: state.proofs.length })}
         </span>
-        <span>Odśwież stronę — stan zostaje.</span>
+        <span>{t("Odśwież stronę — stan zostaje.")}</span>
       </p>
     </div>
   );

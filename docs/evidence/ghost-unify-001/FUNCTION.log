@@ -1,0 +1,63 @@
+Raw output on the verified commit. ANSI codes and scratch paths removed. Browser function checks are in FRONTEND.log.
+
+===== fn-ghost =====
+$ npx vitest run tests/ui/ghost-lab.test.ts tests/integration/ghost-read.test.ts --reporter=verbose
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:12Z
+npm warn Unknown project config "store-dir". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown project config "strict-peer-dependencies". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+ RUN  v4.1.10 /home/user/neurosa-human-brain
+
+ ✓ tests/ui/ghost-lab.test.ts > original > keeps the supplied file byte for byte 11ms
+ ✓ tests/ui/ghost-lab.test.ts > original > keeps the original demo data in Polish and the same structure in English 24ms
+ ✓ tests/ui/ghost-lab.test.ts > import > reads JSON with relations and remaps identifiers 1ms
+ ✓ tests/ui/ghost-lab.test.ts > import > splits Markdown on headings but not inside code fences 1ms
+ ✓ tests/ui/ghost-lab.test.ts > import > rejects invalid input 0 0ms
+ ✓ tests/ui/ghost-lab.test.ts > import > rejects invalid input 1 0ms
+ ✓ tests/ui/ghost-lab.test.ts > import > rejects invalid input 2 0ms
+ ✓ tests/ui/ghost-lab.test.ts > import > rejects invalid input 3 1ms
+ ✓ tests/ui/ghost-lab.test.ts > import > rejects invalid input 4 6ms
+ ✓ tests/ui/ghost-lab.test.ts > import > rejects invalid input 5 0ms
+ ✓ tests/ui/ghost-lab.test.ts > import > rejects invalid input 6 0ms
+ ✓ tests/ui/ghost-lab.test.ts > import > rejects invalid input 7 0ms
+ ✓ tests/ui/ghost-lab.test.ts > import > rejects invalid input 8 0ms
+ ✓ tests/ui/ghost-lab.test.ts > import > rejects invalid input 9 2ms
+ ✓ tests/ui/ghost-lab.test.ts > import > rejects invalid input 10 0ms
+ ✓ tests/ui/ghost-lab.test.ts > import > rejects the whole import when the session would exceed its limit 2ms
+ ✓ tests/ui/ghost-lab.test.ts > import > treats markup, prototype keys and odd dates as plain data 1ms
+ ✓ tests/ui/ghost-lab.test.ts > import > restores its own export without losing relations 0ms
+ ✓ tests/ui/ghost-lab.test.ts > search and simulation > searches without diacritics in title, content, tags, source and provenance 5ms
+ ✓ tests/ui/ghost-lab.test.ts > search and simulation > scores shared words 5ms
+ ✓ tests/ui/ghost-lab.test.ts > search and simulation > works on a detached copy 9ms
+ ✓ tests/ui/ghost-lab.test.ts > read view > draws only resolved links between readable documents 1ms
+ ✓ tests/ui/ghost-lab.test.ts > read view > refuses a malformed snapshot 0 0ms
+ ✓ tests/ui/ghost-lab.test.ts > read view > refuses a malformed snapshot 1 0ms
+ ✓ tests/ui/ghost-lab.test.ts > read view > refuses a malformed snapshot 2 0ms
+ ✓ tests/ui/ghost-lab.test.ts > read view > refuses a malformed snapshot 3 0ms
+ ✓ tests/ui/ghost-lab.test.ts > read view > separates denial from unavailability and never carries data 1ms
+ ✓ tests/integration/ghost-read.test.ts > reads only the granted project and writes nothing 111ms
+ ✓ tests/integration/ghost-read.test.ts > blocks: foreign project 16ms
+ ✓ tests/integration/ghost-read.test.ts > blocks: no grants 16ms
+ ✓ tests/integration/ghost-read.test.ts > blocks: unrestricted token 10ms
+ ✓ tests/integration/ghost-read.test.ts > blocks: unknown token 13ms
+
+ Test Files  2 passed (2)
+      Tests  32 passed (32)
+   Start at  01:18:13
+   Duration  940ms (transform 572ms, setup 0ms, import 859ms, tests 241ms, environment 0ms)
+
+EXIT CODE 0
+
+===== fn-plugin =====
+$ python3 scripts/tests/test_ghost_plugin.py -v
+commit 8e0f5e3843058f53fc5983590ac83937d7820c83 · start 2026-12-29T01:18:12Z
+test_blocked_and_offline (__main__.GhostPluginTest.test_blocked_and_offline) ... ok
+test_committed_bundle_matches_the_shared_component (__main__.GhostPluginTest.test_committed_bundle_matches_the_shared_component) ... ok
+test_redirect_does_not_forward_the_token (__main__.GhostPluginTest.test_redirect_does_not_forward_the_token) ... ok
+test_snapshot (__main__.GhostPluginTest.test_snapshot) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 2.036s
+
+OK
+EXIT CODE 0

@@ -13,14 +13,16 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { motion } from "motion/react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
+import { GhostLab } from "@/components/ghost/GhostLab";
 import { MemoryBridge } from "@/components/neurosa/MemoryBridge";
 import { PairQr } from "@/components/neurosa/PairQr";
 import { ParticleBrain } from "@/components/neurosa/ParticleBrain";
 import { SessionDemo } from "@/components/neurosa/SessionDemo";
 import { SiteNav } from "@/components/neurosa/SiteNav";
 import { btnClass, CodeBlock } from "@/components/neurosa/ui";
+import { LangContext, translate, useDocumentLang, useLang, useT } from "@/lib/i18n";
 import { MCP_EXAMPLES } from "@/lib/neurosa";
 
 const WEB = import.meta.env["VITE_N71_WEB"] === "1";
@@ -30,9 +32,9 @@ const DESCRIPTION =
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "NeurOSA — jeden mózg, wielu agentów" },
+      { title: TITLE },
       { name: "description", content: DESCRIPTION },
-      { property: "og:title", content: "NeurOSA — jeden mózg, wielu agentów" },
+      { property: "og:title", content: TITLE },
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -133,7 +135,24 @@ function SectionHead({ kicker, title }: { kicker: string; title: string }) {
   );
 }
 
+const TITLE = "NeurOSA — jeden mózg, wielu agentów";
+
 function Index() {
+  const lang = useLang();
+  useDocumentLang(lang);
+  useEffect(() => {
+    document.title = translate(lang, TITLE);
+  }, [lang]);
+  return (
+    <LangContext value={lang}>
+      <Landing />
+    </LangContext>
+  );
+}
+
+function Landing() {
+  const t = useT();
+  const lang = useLang();
   const recallExample = MCP_EXAMPLES.find((e) => e.label.includes("osa_recall"));
 
   return (
@@ -147,22 +166,32 @@ function Index() {
             <div className="min-w-0 animate-in fade-in slide-in-from-bottom-4 duration-700">
               <p className="label-mono inline-flex items-center gap-3 text-primary">
                 <span className="size-2 rounded-full bg-primary shadow-[0_0_18px_var(--primary)]" />
-                Pamięć dla ludzi i agentów AI
+                {t("Pamięć dla ludzi i agentów AI")}
               </p>
               <h1 className="mt-7 text-5xl font-bold leading-[1.02] sm:text-6xl lg:text-[64px]">
-                <span className="block text-foreground">Jeden mózg.</span>
-                <span className="block text-gradient-primary">Wielu agentów.</span>
+                <span className="block text-foreground">{t("Jeden mózg.")}</span>
+                <span className="block text-gradient-primary">{t("Wielu agentów.")}</span>
               </h1>
-              <p className="mt-6 max-w-xl text-lg text-muted-foreground">{DESCRIPTION}</p>
+              <p className="mt-6 max-w-xl text-lg text-muted-foreground">{t(DESCRIPTION)}</p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <a href="#memory-input" className={btnClass("primary", "min-h-12 px-5 text-sm sm:px-6 sm:text-base")}>
-                  <FileUp /> Importuj historię AI
+                <a
+                  href="#memory-input"
+                  className={btnClass("primary", "min-h-12 px-5 text-sm sm:px-6 sm:text-base")}
+                >
+                  <FileUp /> {t("Importuj historię AI")}
                 </a>
-                <a href="#memory-prompt" className={btnClass("outline", "min-h-12 px-5 text-sm sm:px-6 sm:text-base")}>
-                  <ClipboardCopy /> Prompt do AI
+                <a
+                  href="#memory-prompt"
+                  className={btnClass("outline", "min-h-12 px-5 text-sm sm:px-6 sm:text-base")}
+                >
+                  <ClipboardCopy /> {t("Prompt do AI")}
                 </a>
-                <Link to="/konsola" search={{tab:"pamiec"}} className={btnClass("outline", "min-h-12 px-5 text-sm sm:px-6 sm:text-base")}>
-                  <Plug /> {WEB ? "Konsola / MCP" : "Podłącz agenta"}
+                <Link
+                  to="/konsola"
+                  search={{ tab: "pamiec" }}
+                  className={btnClass("outline", "min-h-12 px-5 text-sm sm:px-6 sm:text-base")}
+                >
+                  <Plug /> {WEB ? t("Konsola / MCP") : t("Podłącz agenta")}
                 </Link>
               </div>
             </div>
@@ -174,9 +203,14 @@ function Index() {
 
           <div className="relative border-y border-border">
             <ul className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-7 gap-y-4 px-4 py-6 sm:justify-between sm:px-6">
-              <li className="label-mono w-full text-center text-muted-foreground sm:w-auto sm:text-left">Współpracuje z</li>
+              <li className="label-mono w-full text-center text-muted-foreground sm:w-auto sm:text-left">
+                {t("Współpracuje z")}
+              </li>
               {STRIP.map(({ icon: Icon, label }) => (
-                <li key={label} className="flex items-center gap-2 font-display text-sm font-semibold text-muted-foreground sm:text-base">
+                <li
+                  key={label}
+                  className="flex items-center gap-2 font-display text-sm font-semibold text-muted-foreground sm:text-base"
+                >
                   <Icon className="size-5 text-muted-foreground" />
                   {label}
                 </li>
@@ -185,17 +219,41 @@ function Index() {
           </div>
         </section>
 
+        <section id="ghost-lab" aria-labelledby="ghost-title" className="scroll-mt-16 pt-14">
+          <div className="mx-auto max-w-6xl px-4 pb-6 sm:px-6">
+            <p className="label-mono text-primary">Ghost Memory Lab</p>
+            <h2 id="ghost-title" className="mt-3 text-3xl font-semibold sm:text-4xl">
+              {t("Zajrzyj do pamięci agenta.")}
+            </h2>
+            <p className="mt-3 max-w-3xl text-sm text-muted-foreground">
+              {t(
+                "Obracaj hologram, klikaj węzły i importuj własne notatki. Wszystko dzieje się w tej karcie, na danych syntetycznych.",
+              )}
+            </p>
+          </div>
+          <p
+            role="note"
+            className="border-y border-warning/50 bg-warning/10 px-4 py-3 text-center font-mono text-xs font-bold tracking-wider text-warning sm:text-sm"
+          >
+            DEMO MODE — NO PRODUCTION MEMORY ACCESS.
+          </p>
+          <GhostLab lang={lang} />
+        </section>
+
         <MemoryBridge />
 
         <section id="jak-dziala" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-          <SectionHead kicker="01 / Jak działa" title="Co zostaje po zakończeniu sesji?" />
+          <SectionHead
+            kicker={t("01 / Jak działa")}
+            title={t("Co zostaje po zakończeniu sesji?")}
+          />
           <div className="grid gap-10 md:grid-cols-3">
             {HOW.map(({ no, title, text }) => (
               <Reveal key={no}>
                 <article className="h-full">
                   <span className="font-mono text-sm text-primary">{no}</span>
-                  <h3 className="mt-4 text-xl font-semibold text-foreground">{title}</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{text}</p>
+                  <h3 className="mt-4 text-xl font-semibold text-foreground">{t(title)}</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{t(text)}</p>
                 </article>
               </Reveal>
             ))}
@@ -208,17 +266,20 @@ function Index() {
         </section>
 
         <section id="integracje" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-          <SectionHead kicker="02 / Integracje" title="Twoje dokumenty. Wspólna pamięć." />
+          <SectionHead
+            kicker={t("02 / Integracje")}
+            title={t("Twoje dokumenty. Wspólna pamięć.")}
+          />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {INTEGRATIONS.map(({ icon: Icon, title, tag, text }) => (
               <Reveal key={title}>
                 <article className="panel h-full p-6">
                   <div className="flex items-center justify-between gap-3">
                     <Icon className="size-6 shrink-0 text-primary" />
-                    <span className="label-mono text-muted-foreground">{tag}</span>
+                    <span className="label-mono text-muted-foreground">{t(tag)}</span>
                   </div>
                   <h3 className="mt-5 font-mono text-base font-medium text-foreground">{title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t(text)}</p>
                 </article>
               </Reveal>
             ))}
@@ -227,19 +288,28 @@ function Index() {
 
         <section id="szybki-start" className="border-t border-border bg-card/40">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-            <SectionHead kicker="03 / Szybki start" title="Od zera do pierwszego dowodu w czterech krokach." />
+            <SectionHead
+              kicker={t("03 / Szybki start")}
+              title={t("Od zera do pierwszego dowodu w czterech krokach.")}
+            />
             <div className="grid min-w-0 gap-6 lg:grid-cols-2">
               <Reveal>
                 <ol className="grid gap-3">
                   {STEPS.map((step, i) => (
-                    <li key={step} className="panel grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 p-4">
+                    <li
+                      key={step}
+                      className="panel grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 p-4"
+                    >
                       <span className="font-mono text-sm text-primary">0{i + 1}</span>
-                      <span className="text-sm text-foreground">{step}</span>
+                      <span className="text-sm text-foreground">{t(step)}</span>
                     </li>
                   ))}
                 </ol>
-                <Link to="/konsola" className={btnClass("primary", "mt-6 min-h-12 w-full px-6 text-base sm:w-auto")}>
-                  Otwórz Konsolę OSA <ArrowRight />
+                <Link
+                  to="/konsola"
+                  className={btnClass("primary", "mt-6 min-h-12 w-full px-6 text-base sm:w-auto")}
+                >
+                  {t("Otwórz Konsolę OSA")} <ArrowRight />
                 </Link>
               </Reveal>
               <Reveal className="min-w-0">

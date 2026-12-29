@@ -2,11 +2,20 @@ import { useEffect } from "react";
 import { watchStop } from "@/components/console/actions";
 import { Central } from "@/components/console/Central";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Building2, FileOutput, Link2, Network, ShieldCheck, type LucideIcon } from "lucide-react";
+import {
+  Building2,
+  FileOutput,
+  Ghost,
+  Link2,
+  Network,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
 import { ExportTab } from "@/components/console/ExportTab";
 import { GateTab } from "@/components/console/GateTab";
+import { GhostTab } from "@/components/console/GhostTab";
 import { MemoryTab } from "@/components/console/MemoryTab";
 import { OfficesTab } from "@/components/console/OfficesTab";
 import { ProofTab } from "@/components/console/ProofTab";
@@ -20,6 +29,7 @@ import { cn } from "@/lib/utils";
 const TABS: { key: string; label: string; short: string; icon: LucideIcon }[] = [
   { key: "biura", label: "Biura / Agenci", short: "Biura", icon: Building2 },
   { key: "pamiec", label: "Pamięć", short: "Pamięć", icon: Network },
+  { key: "ghost", label: "Ghost Lab", short: "Ghost", icon: Ghost },
   { key: "gate", label: "Gate Zero", short: "Gate", icon: ShieldCheck },
   { key: "proof", label: "OSA Proof", short: "Proof", icon: Link2 },
   { key: "export", label: "Export / MCP", short: "Export", icon: FileOutput },
@@ -131,9 +141,23 @@ function ConsolePage() {
         </div>
       ) : null}
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <main
+        className={cn(
+          "mx-auto px-4 py-6 sm:px-6 sm:py-8",
+          active === "ghost" ? "max-w-[1660px]" : "max-w-6xl",
+        )}
+      >
         {active === "pamiec" && import.meta.env["VITE_N3"] === "1" ? <Central /> : null}
-        {import.meta.env["VITE_N3"] === "1" ? <p className="mb-4 rounded-lg border border-border p-3 text-sm text-muted-foreground" data-testid="browser-store-label">Poniższe zakładki i graf pokazują osobny magazyn IndexedDB tej przeglądarki. Nie są odczytem bazy SQLite ani dowodem połączenia agentów. Pamięć centralną sprawdzaj w panelu Brain API powyżej i w Memory Bridge na stronie głównej.</p> : null}
+        {active !== "ghost" && import.meta.env["VITE_N3"] === "1" ? (
+          <p
+            className="mb-4 rounded-lg border border-border p-3 text-sm text-muted-foreground"
+            data-testid="browser-store-label"
+          >
+            Poniższe zakładki i graf pokazują osobny magazyn IndexedDB tej przeglądarki. Nie są
+            odczytem bazy SQLite ani dowodem połączenia agentów. Pamięć centralną sprawdzaj w panelu
+            Brain API powyżej i w Memory Bridge na stronie głównej.
+          </p>
+        ) : null}
         <AnimatePresence mode="wait">
           <motion.div
             key={active}
@@ -145,6 +169,7 @@ function ConsolePage() {
           >
             {active === "biura" ? <OfficesTab state={state} audit={result} /> : null}
             {active === "pamiec" ? <MemoryTab state={state} audit={result} /> : null}
+            {active === "ghost" ? <GhostTab /> : null}
             {active === "gate" ? <GateTab state={state} /> : null}
             {active === "proof" ? <ProofTab state={state} audit={result} /> : null}
             {active === "export" ? <ExportTab state={state} audit={result} /> : null}
@@ -153,7 +178,7 @@ function ConsolePage() {
       </main>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-background/95 backdrop-blur-md md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border bg-background/95 backdrop-blur-md md:hidden"
         aria-label="Zakładki konsoli (mobilne)"
       >
         {TABS.map(({ key, short, icon: Icon }) => (
