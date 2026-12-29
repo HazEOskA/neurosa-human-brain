@@ -2,24 +2,24 @@
 
 Commit `8e0f5e3843058f53fc5983590ac83937d7820c83`. Pełne wyjścia z kodami zakończenia są w plikach `.log`.
 
-| Zakres                                                                 | Status                       | Dowód                                                   |
-| ---------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------- |
-| Import, walidacja, wyszukiwanie, historia, eksport, symulacja, odczyt  | PASS                         | 32 testy vitest, 4 testy backendu pluginu               |
-| Landing, konsola, Hermes w Chromium, 5 rozdzielczości                  | PASS                         | `FRONTEND.log`                                          |
-| Obrót, zoom, klawiatura, kliknięcie węzła, dotyk, animacja             | PASS                         | `FRONTEND.log`                                          |
-| Odczyt z prawdziwego Brain API (dane syntetyczne)                      | PASS                         | `INTEGRATION.log`                                       |
-| Symulacja nie zmienia bazy (hash wszystkich tabel SQLite)              | PASS                         | `INTEGRATION.log`                                       |
-| Obcy projekt, brak sesji, utrata API                                   | PASS                         | BLOCKED / OFFLINE bez danych                            |
-| Landing nie wysyła żądań do pamięci                                    | PASS                         | `FRONTEND.log`                                          |
-| Parowanie QR między przeglądarkami                                     | PASS                         | `qr-path` w `INTEGRATION.log`                           |
-| Parowanie telefonu (`PairQr`)                                          | PASS z atrapą, LIVE: BLOCKED | Serwera `pair-computer` nie ma w repozytorium           |
-| Typecheck, lint, format, build, 420 testów, smoke, archiwum, benchmark | PASS                         | `REGRESSION.log`                                        |
-| UI: tsc i 102 testy                                                    | PASS                         | `REGRESSION.log`                                        |
-| UI: lint                                                               | FAIL, bez zmiany             | 1752 zgłoszenia przed i po                              |
-| `qr-e2e.mjs`                                                           | FAIL, tak samo na `main`     | Linia 48 zakłada brak przycisku, który landing już miał |
-| `browser-e2e.mjs`, `living-brain-browser.mjs`                          | PASS                         | `REGRESSION.log`                                        |
-| Brain API użytkownika                                                  | BLOCKED                      | Brak dostępu z tego środowiska                          |
-| Cloudflare dry-run                                                     | N/A                          | Brak konfiguracji, osobny etap                          |
+| Zakres                                                                 | Status                       | Dowód                                                                          |
+| ---------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------ |
+| Import, walidacja, wyszukiwanie, historia, eksport, symulacja, odczyt  | PASS                         | 32 testy vitest, 4 testy backendu pluginu                                      |
+| Landing, konsola, Hermes w Chromium, 5 rozdzielczości                  | PASS                         | `FRONTEND.log`                                                                 |
+| Obrót, zoom, klawiatura, kliknięcie węzła, dotyk, animacja             | PASS                         | `FRONTEND.log`                                                                 |
+| Odczyt z prawdziwego Brain API (dane syntetyczne)                      | PASS                         | `INTEGRATION.log`                                                              |
+| Symulacja nie zmienia bazy (hash wszystkich tabel SQLite)              | PASS                         | `INTEGRATION.log`                                                              |
+| Obcy projekt, brak sesji, utrata API                                   | PASS                         | BLOCKED / OFFLINE bez danych                                                   |
+| Landing nie wysyła żądań do pamięci                                    | PASS                         | `FRONTEND.log`                                                                 |
+| Parowanie QR między przeglądarkami                                     | PASS                         | `qr-path` w `INTEGRATION.log`                                                  |
+| Parowanie telefonu (`PairQr`)                                          | PASS z atrapą, LIVE: BLOCKED | Serwera `pair-computer` nie ma w repozytorium                                  |
+| Typecheck, lint, format, build, 420 testów, smoke, archiwum, benchmark | PASS                         | `REGRESSION.log`                                                               |
+| UI: tsc i 102 testy                                                    | PASS                         | `REGRESSION.log`                                                               |
+| UI: lint                                                               | FAIL, bez zmiany             | 1752 zgłoszenia przed i po                                                     |
+| `qr-e2e.mjs`                                                           | FAIL, tak samo na `main`     | Linia 48 zakłada brak przycisku, który landing już miał                        |
+| `browser-e2e.mjs`, `living-brain-browser.mjs`                          | PASS                         | `REGRESSION.log`                                                               |
+| Brain API użytkownika                                                  | BLOCKED                      | Brak dostępu z tego środowiska                                                 |
+| Cloudflare dry-run                                                     | PASS                         | Czysty klon: `wrangler deploy --dry-run`, strona w lokalnym środowisku Workers |
 
 `living-brain-browser.mjs` nie przeszedł w kopii `main` użytej do porównania. Przyczyna: UNKNOWN.
 Kopia miała dowiązane `node_modules`.

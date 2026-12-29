@@ -34,4 +34,5 @@ Zmiany nie zawierają migracji bazy, więc wycofanie nie dotyka danych. Sam plug
    głównego `node_modules`.
 3. Plugin: skopiuj `plugins/neurosa-memory` do `$HERMES_HOME/plugins/`, włącz go w `config.yaml`,
    ustaw token z grantem odczytu jednego projektu (`plugins/neurosa-memory/README.md`).
-4. Cloudflare: osobny etap. W repozytorium nie ma konfiguracji Wranglera.
+4. Cloudflare: `wrangler.jsonc` i `npm run build:cloudflare` budują publiczną stronę `ui/`. Worker nie
+   ma Brain API, pamięci, sekretów ani płatnych zasobów.

@@ -19,7 +19,9 @@ const sharedResolve = {
   },
   dedupe: ["react", "react-dom", "three", "@react-three/fiber", "@react-three/drei"],
 };
-const webPreset = process.env["NEUROSA_WEB_TARGET"] === "node-server" ? "node-server" : "vercel";
+const webTarget = process.env["NEUROSA_WEB_TARGET"];
+const webPreset =
+  webTarget === "node-server" || webTarget === "cloudflare-module" ? webTarget : "vercel";
 
 export default process.env["NEUROSA_WEB_BUILD"] === "1"
   ? defineConfig({
