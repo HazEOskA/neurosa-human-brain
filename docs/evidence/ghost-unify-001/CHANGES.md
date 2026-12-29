@@ -30,7 +30,8 @@ Zmiany nie zawierają migracji bazy, więc wycofanie nie dotyka danych. Sam plug
 ## Wdrożenie (niewykonane, wymaga zgody)
 
 1. Push gałęzi i pull request do `main`.
-2. Landing: `npm run build:vercel`, dalej jak w `docs/NEUROSA_DEPLOYMENT.md`.
+2. Landing: Vercel buduje według `vercel.json`. Komenda budowania przeszła w czystym klonie bez
+   głównego `node_modules`.
 3. Plugin: skopiuj `plugins/neurosa-memory` do `$HERMES_HOME/plugins/`, włącz go w `config.yaml`,
    ustaw token z grantem odczytu jednego projektu (`plugins/neurosa-memory/README.md`).
 4. Cloudflare: osobny etap. W repozytorium nie ma konfiguracji Wranglera.
