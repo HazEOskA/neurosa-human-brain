@@ -62,6 +62,7 @@
 			read: "↺ Odśwież odczyt",
 			simulation: "↺ Przywróć kopię"
 		},
+		leaveConfirm: "Zmiana trybu usunie importy i symulacje z tej sesji. Kontynuować?",
 		resetConfirm: {
 			demo: "Przywrócić demo? Importowane dane i relacje tej sesji zostaną usunięte.",
 			simulation: "Przywrócić kopię? Importowane dane i relacje tej sesji zostaną usunięte."
@@ -252,6 +253,7 @@
 				read: "↺ Read again",
 				simulation: "↺ Restore copy"
 			},
+			leaveConfirm: "Changing the mode removes the imports and simulations of this session. Continue?",
 			resetConfirm: {
 				demo: "Restore the demo? Imported data and relations of this session will be removed.",
 				simulation: "Restore the copy? Imported data and relations of this session will be removed."
@@ -2113,6 +2115,7 @@ h1{font-size:19px}
 				load();
 				build();
 			},
+			edited: () => memories.length !== view.memories.length || edges.length !== view.edges.length || edges.some((e) => e.kind === "sim"),
 			destroy() {
 				engine.stop();
 				root.replaceChildren();
@@ -2233,7 +2236,7 @@ h1{font-size:19px}
 				button.setAttribute("data-mode", key);
 				button.setAttribute("aria-pressed", String(mode === key));
 				button.onclick = () => {
-					if (mode === key) return;
+					if (mode === key || lab.edited() && !confirm(STRINGS[lang].leaveConfirm)) return;
 					mode = key;
 					renderBar();
 					lab.setView(current());

@@ -67,7 +67,7 @@ async function open(url, { size = [1440, 900], lang, motion = "reduce", ...conte
   page.setDefaultTimeout(15000);
   page.on("pageerror", (e) => page.errors.push(e.message));
   page.on("request", (r) => page.requests.push(`${r.method()} ${r.url()} ${r.postData() ?? ""}`));
-  page.on("dialog", (d) => d.accept());
+  page.on("dialog", (d) => (page.keep ? d.dismiss() : d.accept()));
   await page.clock.setFixedTime(NOW);
   if (lang)
     await page.addInitScript((l) => {
@@ -489,8 +489,14 @@ async function live(page, runtime, secret) {
   assert.ok(!page.requests.slice(from).some((r) => r.includes("SIM_ONLY")));
   assert.equal(runtime.fingerprint(), before);
   pass("simulation leaves the whole database unchanged", before);
+  page.keep = true;
+  await page.locator("[data-mode=read]").click();
+  assert.equal((await stat(page))[0], "3");
+  assert.equal(await page.locator("[data-mode=simulation]").getAttribute("aria-pressed"), "true");
+  page.keep = false;
   await page.locator("[data-mode=read]").click();
   assert.equal((await stat(page))[0], "2");
+  pass("leaving an edited simulation asks first");
 
   if (secret) {
     const seen = page.requests.join("\n") + (await page.content());

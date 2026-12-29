@@ -70,7 +70,7 @@ export function mountGhostWorkspace(
       button.setAttribute("data-mode", key);
       button.setAttribute("aria-pressed", String(mode === key));
       button.onclick = () => {
-        if (mode === key) return;
+        if (mode === key || (lab.edited() && !confirm(STRINGS[lang].leaveConfirm))) return;
         mode = key;
         renderBar();
         lab.setView(current());

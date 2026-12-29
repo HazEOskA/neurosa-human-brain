@@ -35,6 +35,8 @@ export interface GhostLabOptions {
 export interface GhostLab {
   setLang(lang: Lang): void;
   setView(view: GhostView): void;
+  /** Whether the session holds imports or simulated relations that a new view would drop. */
+  edited(): boolean;
   destroy(): void;
 }
 
@@ -554,6 +556,10 @@ export function mountGhostLab(container: HTMLElement, options: GhostLabOptions =
       load();
       build();
     },
+    edited: () =>
+      memories.length !== view.memories.length ||
+      edges.length !== view.edges.length ||
+      edges.some((e) => e.kind === "sim"),
     destroy() {
       engine.stop();
       root.replaceChildren();

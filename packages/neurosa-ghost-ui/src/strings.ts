@@ -72,6 +72,7 @@ const pl = {
     read: "↺ Odśwież odczyt",
     simulation: "↺ Przywróć kopię",
   } as Record<GhostMode, string>,
+  leaveConfirm: "Zmiana trybu usunie importy i symulacje z tej sesji. Kontynuować?",
   resetConfirm: {
     demo: "Przywrócić demo? Importowane dane i relacje tej sesji zostaną usunięte.",
     simulation: "Przywrócić kopię? Importowane dane i relacje tej sesji zostaną usunięte.",
@@ -267,6 +268,7 @@ const en: Strings = {
   exportJson: "↓ Export JSON",
   exportMd: "↓ Export Markdown",
   reset: { demo: "↺ Restore demo data", read: "↺ Read again", simulation: "↺ Restore copy" },
+  leaveConfirm: "Changing the mode removes the imports and simulations of this session. Continue?",
   resetConfirm: {
     demo: "Restore the demo? Imported data and relations of this session will be removed.",
     simulation: "Restore the copy? Imported data and relations of this session will be removed.",
