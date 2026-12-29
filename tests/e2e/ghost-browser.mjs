@@ -312,6 +312,33 @@ async function functions(page) {
   assert.ok(!(await load("json", exported)).error);
   assert.equal((await stat(page))[0], "19");
   pass("export, reset and re-import");
+
+  const big = (from) =>
+    JSON.stringify(
+      Array.from({ length: 45 }, (_, i) => ({
+        title: `Big ${from + i}`,
+        content: `${from + i} `.padEnd(19000, "word "),
+      })),
+    );
+  for (const from of [0, 45, 90]) assert.ok(!(await load("json", big(from))).error);
+  await page.locator("#linkFrom").selectOption({ index: 0 });
+  await page.locator("#linkTo").selectOption({ index: 150 });
+  await page.locator("#simulate").click();
+  const before = (await stat(page)).slice(0, 2);
+  const downloads = [];
+  page.on("download", (file) => downloads.push(file));
+  await page.locator("#exportJson").click();
+  await page.waitForTimeout(3000);
+  const total = Number(/-of-(\d+)\.json$/.exec(downloads[0].suggestedFilename())[1]);
+  assert.ok(total > 1);
+  assert.equal(new Set(downloads.map((file) => file.suggestedFilename())).size, total);
+  await page.locator("#reset").click();
+  for (const file of downloads.reverse()) {
+    const content = await readFile(await file.path(), "utf8");
+    assert.ok(!(await load("json", content)).error, file.suggestedFilename());
+  }
+  assert.deepEqual((await stat(page)).slice(0, 2), before);
+  pass(`session over 1 MB exported as ${total} files and restored`);
   assert.deepEqual(page.errors, []);
 }
 

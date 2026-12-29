@@ -7,6 +7,7 @@ import {
   simulationView,
 } from "../../packages/neurosa-ghost-ui/src/adapters";
 import { demoEdges, demoMemories } from "../../packages/neurosa-ghost-ui/src/demo";
+import { exportFiles } from "../../packages/neurosa-ghost-ui/src/export";
 import {
   ImportError,
   ingest,
@@ -272,4 +273,61 @@ it("notices when a displayed memory is no longer readable", () => {
   expect(stillReadable({ documentIds: [...documentIds, "new"] }, memories)).toBe(true);
   expect(stillReadable({ documentIds: documentIds.slice(1) }, memories)).toBe(false);
   expect(() => stillReadable({ status: "GOTOWY" }, memories)).toThrow(GhostReadError);
+});
+
+describe("export", () => {
+  const session = (count: number, length: number) => {
+    const base = demoMemories("pl")[0];
+    if (!base) throw new Error("demo");
+    const memories = Array.from({ length: count }, (_, i) => ({
+      ...base,
+      id: `m${String(i)}`,
+      title: `Notatka ${String(i)}`,
+      content: `${String(i)} `.padEnd(length - 1, 'ą"\n') + ".",
+    }));
+    // Neighbours, both ends and a hub, so relations stay inside files and cross them.
+    const connections = memories.slice(1).flatMap((m, i) => [
+      { a: `m${String(i)}`, b: m.id, kind: "sim" as const, score: i % 101 },
+      ...(i ? [{ a: "m0", b: m.id, kind: "sim" as const, score: null }] : []),
+    ]);
+    const history = Array.from({ length: 300 }, (_, i) => ({ at: "", kind: "x", message: String(i) }));
+    return { schema: "neurosa-ghost-lab/1", memories, connections, history };
+  };
+  const names = (result: Pick<ReturnType<typeof run>, "memories" | "edges">) => {
+    const titles = new Map(result.memories.map((m) => [m.id, m.title]));
+    return {
+      memories: result.memories.map((m) => m.title + m.content).sort(),
+      edges: result.edges
+        .map((e) => [titles.get(e.a), titles.get(e.b)].sort().join() + String(e.score))
+        .sort(),
+    };
+  };
+
+  it("keeps one unchanged file up to the import limit", () => {
+    const small = session(16, 200);
+    expect(exportFiles(small)).toEqual([JSON.stringify(small, null, 2)]);
+  });
+
+  it.each([
+    [180, 19000],
+    [200, 20000],
+  ])("restores %i memories of %i characters from files in any order", (count, length) => {
+    const full = session(count, length);
+    const files = exportFiles(full);
+    expect(files.length).toBeGreaterThan(1);
+    for (const file of files)
+      expect(new TextEncoder().encode(file).length).toBeLessThanOrEqual(MAX_BYTES);
+    for (const order of [files, [...files].reverse()]) {
+      const all = { memories: [], edges: [], seq: 0 } as Omit<ReturnType<typeof run>, "dupes">;
+      for (const file of order) {
+        const result = run(file, "json", all);
+        all.memories.push(...result.memories);
+        all.edges.push(...result.edges);
+        all.seq = result.seq;
+      }
+      expect(names(all)).toEqual(names({ memories: full.memories, edges: full.connections }));
+    }
+    const history = files.flatMap((f) => (JSON.parse(f) as { history: unknown[] }).history);
+    expect(history).toHaveLength(300);
+  });
 });

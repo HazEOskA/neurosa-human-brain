@@ -190,6 +190,8 @@ const pl = {
     SESSION_FULL: "Limit 200 wspomnień w sesji. Import anulowany w całości.",
   },
   evExportJson: "Wyeksportowano pełny graf sesji do JSON.",
+  evExportParts: (files: number) =>
+    `Wyeksportowano pełny graf sesji do JSON. Liczba plików: ${files}, każdy do 1 MB. Zaimportuj wszystkie, w dowolnej kolejności.`,
   evExportMd: "Wyeksportowano wspomnienia do Markdown.",
   mdTitle: "# NeurOSA Ghost Lab — eksport symulacji",
   mdMode: {
@@ -379,6 +381,8 @@ const en: Strings = {
     SESSION_FULL: "Limit of 200 memories per session. The whole import was cancelled.",
   },
   evExportJson: "Exported the full session graph to JSON.",
+  evExportParts: (files) =>
+    `Exported the full session graph to JSON. Files: ${files}, up to 1 MB each. Import all of them, in any order.`,
   evExportMd: "Exported memories to Markdown.",
   mdTitle: "# NeurOSA Ghost Lab — simulation export",
   mdMode: {

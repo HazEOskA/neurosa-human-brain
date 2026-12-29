@@ -1,5 +1,6 @@
 import { demoView } from "./adapters";
 import { GhostEngine, sourceColor } from "./engine";
+import { exportFiles } from "./export";
 import {
   hasEdge,
   ImportError,
@@ -377,7 +378,7 @@ export function mountGhostLab(container: HTMLElement, options: GhostLabOptions =
     root.append(link);
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
   function exportMarkdown(): void {
@@ -493,8 +494,22 @@ export function mountGhostLab(container: HTMLElement, options: GhostLabOptions =
     $("doImport").onclick = runImport;
 
     $("exportJson").onclick = () => {
-      log("export", (s) => s.evExportJson);
-      download("neurosa-ghost-lab.json", JSON.stringify(snapshot(), null, 2), "application/json");
+      let count = 1;
+      log("export", (s) => (count > 1 ? s.evExportParts(count) : s.evExportJson));
+      let files = exportFiles(snapshot());
+      if (files.length > 1) {
+        // The files carry the history, so its entry must already name their number.
+        count = files.length;
+        files = exportFiles(snapshot());
+        count = files.length;
+      }
+      files.forEach((content, i) => {
+        const part = files.length > 1 ? `-${String(i + 1)}-of-${String(files.length)}` : "";
+        const save = () => download(`neurosa-ghost-lab${part}.json`, content, "application/json");
+        // Browsers drop downloads that start at the same moment.
+        if (i) setTimeout(save, i * 250);
+        else save();
+      });
       renderHistory();
     };
     $("exportMd").onclick = exportMarkdown;

@@ -177,6 +177,7 @@
 			SESSION_FULL: "Limit 200 wspomnień w sesji. Import anulowany w całości."
 		},
 		evExportJson: "Wyeksportowano pełny graf sesji do JSON.",
+		evExportParts: (files) => `Wyeksportowano pełny graf sesji do JSON. Liczba plików: ${files}, każdy do 1 MB. Zaimportuj wszystkie, w dowolnej kolejności.`,
 		evExportMd: "Wyeksportowano wspomnienia do Markdown.",
 		mdTitle: "# NeurOSA Ghost Lab — eksport symulacji",
 		mdMode: {
@@ -362,6 +363,7 @@
 				SESSION_FULL: "Limit of 200 memories per session. The whole import was cancelled."
 			},
 			evExportJson: "Exported the full session graph to JSON.",
+			evExportParts: (files) => `Exported the full session graph to JSON. Files: ${files}, up to 1 MB each. Import all of them, in any order.`,
 			evExportMd: "Exported memories to Markdown.",
 			mdTitle: "# NeurOSA Ghost Lab — simulation export",
 			mdMode: {
@@ -1399,6 +1401,81 @@
 		].join(" ")).includes(q);
 	}
 	//#endregion
+	//#region ../packages/neurosa-ghost-ui/src/export.ts
+	var bytes = (value) => new TextEncoder().encode(value).length;
+	/** Size of one row inside an indented array, with its indentation, comma and line break. */
+	var rowSize = (row) => bytes(JSON.stringify(row, null, 2).replace(/\n/g, "\n    ")) + 6;
+	/**
+	* One file, or several when the session exceeds the import limit. Every file can be imported
+	* on its own and in any order. A relation between memories of different files gets a file that
+	* repeats both memories: the import skips the repeated ones and keeps the relation.
+	*/
+	function exportFiles(snapshot) {
+		const whole = JSON.stringify(snapshot, null, 2);
+		if (bytes(whole) <= 1048576) return [whole];
+		const empty = {
+			memories: [],
+			connections: [],
+			history: []
+		};
+		const base = bytes(JSON.stringify({
+			...snapshot,
+			part: 99999,
+			parts: 99999,
+			...empty
+		}, null, 2));
+		const parts = [];
+		const open = () => {
+			const part = {
+				...structuredClone(empty),
+				ids: /* @__PURE__ */ new Set(),
+				size: base + 100
+			};
+			parts.push(part);
+			return part;
+		};
+		const sizes = new Map(snapshot.memories.map((m) => [m.id, rowSize(m)]));
+		const byId = new Map(snapshot.memories.map((m) => [m.id, m]));
+		const missing = (part, ids) => ids.filter((id) => !part.ids.has(id));
+		const cost = (part, ids) => missing(part, ids).reduce((sum, id) => sum + (sizes.get(id) ?? 0), 0);
+		/** Picks a part with room for the row and the memories it needs, or opens one. */
+		const place = (candidates, ids, size) => {
+			const part = candidates.find((p) => p.size + cost(p, ids) + size <= 1048576) ?? open();
+			part.size += cost(part, ids) + size;
+			for (const id of missing(part, ids)) {
+				const memory = byId.get(id);
+				if (memory) part.memories.push(memory);
+				part.ids.add(id);
+			}
+			return part;
+		};
+		for (const m of snapshot.memories) place(parts.slice(-1), [m.id], 0);
+		const homes = parts.length;
+		const home = new Map(parts.flatMap((p, i) => [...p.ids].map((id) => [id, i])));
+		const key = (e) => {
+			const [a = 0, b = 0] = [home.get(e.a), home.get(e.b)];
+			return Math.min(a, b) * homes + Math.max(a, b);
+		};
+		for (const edge of [...snapshot.connections].sort((x, y) => key(x) - key(y))) {
+			const ids = [edge.a, edge.b];
+			place([...parts.filter((p) => !missing(p, ids).length), ...parts.slice(homes)], ids, rowSize(edge)).connections.push(edge);
+		}
+		const first = snapshot.memories.slice(0, 1).map((m) => m.id);
+		for (const event of snapshot.history) {
+			const size = rowSize(event);
+			const room = parts.find((p) => p.size + size <= MAX_BYTES);
+			place(room ? [room] : [], room ? [] : first, size).history.push(event);
+		}
+		return parts.map(({ memories, connections, history }, i) => JSON.stringify({
+			...snapshot,
+			part: i + 1,
+			parts: parts.length,
+			memories,
+			connections,
+			history
+		}, null, 2));
+	}
+	//#endregion
 	//#region ../packages/neurosa-ghost-ui/src/styles.ts
 	/**
 	* Stylesheet of the original Ghost Memory Lab (reference/index.html), one rule per line.
@@ -1882,7 +1959,7 @@ h1{font-size:19px}
 			root.append(link);
 			link.click();
 			link.remove();
-			setTimeout(() => URL.revokeObjectURL(url), 2e3);
+			setTimeout(() => URL.revokeObjectURL(url), 6e4);
 		}
 		function exportMarkdown() {
 			log("export", (s) => s.evExportMd);
@@ -1984,8 +2061,20 @@ h1{font-size:19px}
 			};
 			$("doImport").onclick = runImport;
 			$("exportJson").onclick = () => {
-				log("export", (s) => s.evExportJson);
-				download("neurosa-ghost-lab.json", JSON.stringify(snapshot(), null, 2), "application/json");
+				let count = 1;
+				log("export", (s) => count > 1 ? s.evExportParts(count) : s.evExportJson);
+				let files = exportFiles(snapshot());
+				if (files.length > 1) {
+					count = files.length;
+					files = exportFiles(snapshot());
+					count = files.length;
+				}
+				files.forEach((content, i) => {
+					const part = files.length > 1 ? `-${String(i + 1)}-of-${String(files.length)}` : "";
+					const save = () => download(`neurosa-ghost-lab${part}.json`, content, "application/json");
+					if (i) setTimeout(save, i * 250);
+					else save();
+				});
 				renderHistory();
 			};
 			$("exportMd").onclick = exportMarkdown;
