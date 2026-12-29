@@ -87,6 +87,17 @@ class GhostPluginTest(unittest.TestCase):
         self.url = "not a url"
         self.assertEqual(self.failure(), ("offline", "UNAVAILABLE"))
 
+    def test_probe_needs_the_same_access_as_the_snapshot(self):
+        get = ghost.client(self.url, "synthetic-token")
+        self.assertEqual(ghost.read_probe(get, "p"), {"documentIds": ["d1", "d2"]})
+        for path in ("projects/p/state", "documents"):
+            allowed = self.server.routes[path]
+            self.server.routes[path] = (403, {})
+            with self.assertRaises(ghost.ReadFailure) as caught:
+                ghost.read_probe(get, "p")
+            self.assertEqual((caught.exception.state, caught.exception.code), ("blocked", "HTTP_403"))
+            self.server.routes[path] = allowed
+
     def test_redirect_does_not_forward_the_token(self):
         self.server.routes["projects/ghost-isolation-probe/state"] = (302, self.url + "/stolen")
         self.assertEqual(self.failure(), ("offline", "HTTP_302"))

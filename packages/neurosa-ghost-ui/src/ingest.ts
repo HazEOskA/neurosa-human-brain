@@ -47,10 +47,14 @@ function parseMarkdown(raw: string): { rows: Row[]; links: unknown[] } {
     if (content) rows.push({ title: title || firstLine(content), content, source: "Markdown" });
     lines = [];
   };
-  let fenced = false;
+  let fence = "";
   for (const line of raw.split(/\r?\n/)) {
-    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-    const heading = fenced ? null : /^#{1,6}\s+(\S.*)$/.exec(line);
+    // Only the same marker, at least as long and alone on its line, closes a code block.
+    const [, marker = "", rest = ""] = /^\s*(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
+    if (!fence) {
+      if (!(marker.startsWith("`") && rest.includes("`"))) fence = marker;
+    } else if (marker.startsWith(fence) && !rest.trim()) fence = "";
+    const heading = fence ? null : /^#{1,6}\s+(\S.*)$/.exec(line);
     if (heading?.[1] !== undefined) {
       flush();
       title = heading[1].trim();
@@ -109,7 +113,8 @@ export function ingest(
   let seq = session.seq;
   let dupes = 0;
   for (const row of parsed.rows) {
-    const content = text(row.content, MAX_CONTENT);
+    const content = text(row.content, MAX_BYTES);
+    if (content.length > MAX_CONTENT) throw new ImportError("TOO_LONG");
     const originalId = text(row.id, 100);
     const memory: GhostMemory = {
       id: "i" + String(++seq).padStart(3, "0"),
@@ -169,12 +174,56 @@ function tokens(m: GhostMemory): Set<string> {
   );
 }
 
+const percent = (both: number, union: number) => Math.round((both / Math.max(1, union)) * 100);
+
 export function similarity(a: GhostMemory, b: GhostMemory): { score: number; words: string[] } {
   const x = tokens(a);
   const y = tokens(b);
   const both = [...x].filter((word) => y.has(word));
-  const union = new Set([...x, ...y]).size;
-  return { score: Math.round((both.length / Math.max(1, union)) * 100), words: both.slice(0, 8) };
+  const union = x.size + y.size - both.length;
+  return { score: percent(both.length, union), words: both.slice(0, 8) };
+}
+
+/** The strongest pairs, best first. An index of shared words keeps 200 long memories fast. */
+export function strongestPairs(
+  items: readonly GhostMemory[],
+  skip: (a: string, b: string) => boolean,
+  limit: number,
+): [string, string][] {
+  const n = items.length;
+  const sizes: number[] = [];
+  const index = new Map<string, number[]>();
+  items.forEach((item, i) => {
+    const words = tokens(item);
+    sizes.push(words.size);
+    for (const word of words) {
+      const holders = index.get(word);
+      if (holders) holders.push(i);
+      else index.set(word, [i]);
+    }
+  });
+  const shared = new Uint32Array(n * n);
+  for (const holders of index.values())
+    for (let p = 0; p < holders.length; p++) {
+      const row = (holders[p] ?? 0) * n;
+      for (let q = p + 1; q < holders.length; q++) {
+        const cell = row + (holders[q] ?? 0);
+        shared[cell] = (shared[cell] ?? 0) + 1;
+      }
+    }
+  const pairs: { a: string; b: string; score: number }[] = [];
+  items.forEach((x, i) => {
+    items.slice(i + 1).forEach((y, k) => {
+      const j = i + 1 + k;
+      const both = shared[i * n + j] ?? 0;
+      const score = percent(both, (sizes[i] ?? 0) + (sizes[j] ?? 0) - both);
+      if (score > 0 && !skip(x.id, y.id)) pairs.push({ a: x.id, b: y.id, score });
+    });
+  });
+  return pairs
+    .sort((p, q) => q.score - p.score)
+    .slice(0, limit)
+    .map((p) => [p.a, p.b]);
 }
 
 export function matches(m: GhostMemory, query: string): boolean {

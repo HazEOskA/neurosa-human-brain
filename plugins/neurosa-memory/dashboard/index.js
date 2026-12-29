@@ -167,6 +167,7 @@
 		exampleMd: "# Przykład importu Markdown\nSyntetyczna notatka o pamięci i pochodzeniu.\n\n## Druga notatka\nGraf 3D umożliwia odczyt kontekstu.",
 		errors: {
 			TOO_BIG: "Plik przekracza limit 1 MB.",
+			TOO_LONG: "Jedno ze wspomnień ma ponad 20 000 znaków. Podziel je. Niczego nie zaimportowano.",
 			EMPTY: "Wprowadź treść do importu.",
 			BAD_JSON: "Niepoprawny JSON. Sprawdź składnię.",
 			BAD_SHAPE: "Oczekiwano tablicy lub obiektu z polem memories.",
@@ -351,6 +352,7 @@
 			exampleMd: "# Markdown import example\nA synthetic note about memory and provenance.\n\n## Second note\nThe 3D graph lets you read the context.",
 			errors: {
 				TOO_BIG: "The file exceeds the 1 MB limit.",
+				TOO_LONG: "One memory is longer than 20,000 characters. Split it. Nothing was imported.",
 				EMPTY: "Enter content to import.",
 				BAD_JSON: "Invalid JSON. Check the syntax.",
 				BAD_SHAPE: "Expected an array or an object with a memories field.",
@@ -1197,6 +1199,7 @@
 			}
 		}
 	};
+	var MAX_BYTES = 1048576;
 	var MAX_CONTENT = 2e4;
 	var ImportError = class extends Error {
 		code;
@@ -1229,10 +1232,13 @@
 			});
 			lines = [];
 		};
-		let fenced = false;
+		let fence = "";
 		for (const line of raw.split(/\r?\n/)) {
-			if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-			const heading = fenced ? null : /^#{1,6}\s+(\S.*)$/.exec(line);
+			const [, marker = "", rest = ""] = /^\s*(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
+			if (!fence) {
+				if (!(marker.startsWith("`") && rest.includes("`"))) fence = marker;
+			} else if (marker.startsWith(fence) && !rest.trim()) fence = "";
+			const heading = fence ? null : /^#{1,6}\s+(\S.*)$/.exec(line);
 			if (heading?.[1] !== void 0) {
 				flush();
 				title = heading[1].trim();
@@ -1281,7 +1287,8 @@
 		let seq = session.seq;
 		let dupes = 0;
 		for (const row of parsed.rows) {
-			const content = text(row.content, MAX_CONTENT);
+			const content = text(row.content, MAX_BYTES);
+			if (content.length > 2e4) throw new ImportError("TOO_LONG");
 			const originalId = text(row.id, 100);
 			const memory = {
 				id: "i" + String(++seq).padStart(3, "0"),
@@ -1333,15 +1340,53 @@
 			...m.tags
 		].join(" ")).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 4));
 	}
+	var percent = (both, union) => Math.round(both / Math.max(1, union) * 100);
 	function similarity(a, b) {
 		const x = tokens(a);
 		const y = tokens(b);
 		const both = [...x].filter((word) => y.has(word));
-		const union = (/* @__PURE__ */ new Set([...x, ...y])).size;
+		const union = x.size + y.size - both.length;
 		return {
-			score: Math.round(both.length / Math.max(1, union) * 100),
+			score: percent(both.length, union),
 			words: both.slice(0, 8)
 		};
+	}
+	/** The strongest pairs, best first. An index of shared words keeps 200 long memories fast. */
+	function strongestPairs(items, skip, limit) {
+		const n = items.length;
+		const sizes = [];
+		const index = /* @__PURE__ */ new Map();
+		items.forEach((item, i) => {
+			const words = tokens(item);
+			sizes.push(words.size);
+			for (const word of words) {
+				const holders = index.get(word);
+				if (holders) holders.push(i);
+				else index.set(word, [i]);
+			}
+		});
+		const shared = new Uint32Array(n * n);
+		for (const holders of index.values()) for (let p = 0; p < holders.length; p++) {
+			const row = (holders[p] ?? 0) * n;
+			for (let q = p + 1; q < holders.length; q++) {
+				const cell = row + (holders[q] ?? 0);
+				shared[cell] = (shared[cell] ?? 0) + 1;
+			}
+		}
+		const pairs = [];
+		items.forEach((x, i) => {
+			items.slice(i + 1).forEach((y, k) => {
+				const j = i + 1 + k;
+				const both = shared[i * n + j] ?? 0;
+				const score = percent(both, (sizes[i] ?? 0) + (sizes[j] ?? 0) - both);
+				if (score > 0 && !skip(x.id, y.id)) pairs.push({
+					a: x.id,
+					b: y.id,
+					score
+				});
+			});
+		});
+		return pairs.sort((p, q) => q.score - p.score).slice(0, limit).map((p) => [p.a, p.b]);
 	}
 	function matches(m, query) {
 		const q = norm(query.trim());
@@ -1772,21 +1817,8 @@ h1{font-size:19px}
 			return (s) => s.connected(score, words);
 		}
 		function propose() {
-			const items = visible();
-			const pairs = [];
-			items.forEach((x, i) => {
-				for (const y of items.slice(i + 1)) {
-					if (hasEdge(edges, x.id, y.id)) continue;
-					const { score } = similarity(x, y);
-					if (score > 0) pairs.push({
-						a: x.id,
-						b: y.id,
-						score
-					});
-				}
-			});
-			const top = pairs.sort((p, q) => q.score - p.score).slice(0, 3);
-			for (const { a, b } of top) connect(a, b);
+			const top = strongestPairs(visible(), (a, b) => hasEdge(edges, a, b), 3);
+			for (const [a, b] of top) connect(a, b);
 			simResult = (s) => s.proposed(top.length);
 			render(false);
 		}
@@ -2011,6 +2043,13 @@ h1{font-size:19px}
 		if (typeof value !== "object" || value === null || Array.isArray(value)) throw new GhostReadError("offline", "BAD_RESPONSE");
 		return value;
 	};
+	/** Whether every displayed memory is still in the answer of `probeBrainMemory`. */
+	function stillReadable(probe, memories) {
+		const ids = record(probe).documentIds;
+		if (!Array.isArray(ids)) throw new GhostReadError("offline", "BAD_RESPONSE");
+		const readable = new Set(ids);
+		return memories.every((m) => readable.has(m.id));
+	}
 	/** Validates a snapshot from any transport and turns it into the view the Lab draws. */
 	function snapshotView(value, t) {
 		const snapshot = record(value);
@@ -2172,7 +2211,9 @@ h1{font-size:19px}
 		const timer = setInterval(() => {
 			if (document.hidden || read.state !== "ready") return;
 			const id = request;
-			reader.probe().catch((error) => {
+			reader.probe().then((probe) => {
+				if (alive && id === request && !stillReadable(probe, read.memories)) refresh();
+			}).catch((error) => {
 				if (alive && id === request) apply(failedView(asReadError(error)));
 			});
 		}, probeMs);

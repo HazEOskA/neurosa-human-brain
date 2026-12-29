@@ -7,6 +7,7 @@ import {
   matches,
   MAX_BYTES,
   similarity,
+  strongestPairs,
   type ImportFormat,
 } from "./ingest";
 import { STRINGS, type Lang, type Strings } from "./strings";
@@ -306,17 +307,8 @@ export function mountGhostLab(container: HTMLElement, options: GhostLabOptions =
   }
 
   function propose(): void {
-    const items = visible();
-    const pairs: { a: string; b: string; score: number }[] = [];
-    items.forEach((x, i) => {
-      for (const y of items.slice(i + 1)) {
-        if (hasEdge(edges, x.id, y.id)) continue;
-        const { score } = similarity(x, y);
-        if (score > 0) pairs.push({ a: x.id, b: y.id, score });
-      }
-    });
-    const top = pairs.sort((p, q) => q.score - p.score).slice(0, 3);
-    for (const { a, b } of top) connect(a, b);
+    const top = strongestPairs(visible(), (a, b) => hasEdge(edges, a, b), 3);
+    for (const [a, b] of top) connect(a, b);
     simResult = (s) => s.proposed(top.length);
     render(false);
   }

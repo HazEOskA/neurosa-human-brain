@@ -481,6 +481,38 @@ async function lost(page) {
   pass("lost connection shows OFFLINE without data");
 }
 
+/** Withdrawn access must clear data that is already on the screen. The API here is a stub. */
+async function revoked(url) {
+  const page = await open(null, { lang: "pl" });
+  let granted = true;
+  const doc = {
+    documentId: "d1",
+    title: "REVOKED_DOC",
+    content: "x",
+    updatedAt: NOW,
+    deletedAt: null,
+  };
+  await page.route("**/brain-api/api/v1/**", (route) => {
+    const path = new URL(route.request().url()).pathname.split("/api/v1/")[1];
+    if (path.startsWith("projects/")) return route.fulfill({ status: 403, json: {} });
+    if (path === "brain/status") return route.fulfill({ json: { brainId: "Stub" } });
+    if (path === "documents") return route.fulfill({ json: { documents: granted ? [doc] : [] } });
+    return route.fulfill({
+      json: { ...doc, tags: [], links: [], path: "p", sourceType: "API", revision: 1 },
+    });
+  });
+  await page.goto(url);
+  await page.getByLabel("Token odczytu Brain API").fill("synthetic-token");
+  await page.getByRole("button", { name: "Połącz odczyt" }).click();
+  await page.locator(".node-row", { hasText: "REVOKED_DOC" }).waitFor();
+  granted = false;
+  await page.locator(".node-row").waitFor({ state: "detached", timeout: 20000 });
+  assert.ok(!(await page.locator(".ghost-root").innerText()).includes("REVOKED_DOC"));
+  assert.deepEqual(page.errors, []);
+  pass("withdrawn project access clears the view (STUB API)");
+  await page.context().close();
+}
+
 /** Phone pairing against a stand-in: the real pair-computer server is not in this repository. */
 async function pairing(url) {
   const calls = [];
@@ -601,6 +633,7 @@ const suites = {
     await Promise.all([
       resolutions(url + tab, undefined, "pl"),
       motionAndTouch(url + tab),
+      revoked(url + tab),
       (async () => {
         const demo = await open(url + tab, { lang: "pl" });
         await demo.locator("#readState[data-state=blocked]").waitFor();

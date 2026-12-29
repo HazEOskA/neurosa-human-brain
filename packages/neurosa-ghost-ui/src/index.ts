@@ -5,6 +5,12 @@ export {
   type GhostWorkspace,
   type GhostWorkspaceOptions,
 } from "./workspace";
-export { GhostReadError, readBrainMemory, readFailure, snapshotView } from "./read";
+export {
+  GhostReadError,
+  probeBrainMemory,
+  readBrainMemory,
+  readFailure,
+  snapshotView,
+} from "./read";
 export type { GhostMode, GhostState, GhostView } from "./types";
 export type { Lang } from "./strings";

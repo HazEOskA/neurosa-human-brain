@@ -13,6 +13,7 @@ import {
   matches,
   MAX_BYTES,
   similarity,
+  strongestPairs,
   type ImportFormat,
 } from "../../packages/neurosa-ghost-ui/src/ingest";
 import {
@@ -20,6 +21,7 @@ import {
   READ_SCHEMA,
   readFailure,
   snapshotView,
+  stillReadable,
 } from "../../packages/neurosa-ghost-ui/src/read";
 import { STRINGS } from "../../packages/neurosa-ghost-ui/src/strings";
 
@@ -58,6 +60,24 @@ describe("original", () => {
 });
 
 describe("import", () => {
+  it("rejects content over the limit instead of shortening it", () => {
+    expect(run(JSON.stringify([{ content: "x".repeat(20000) }])).memories[0]?.content).toHaveLength(
+      20000,
+    );
+    expect(failure(JSON.stringify([{ content: "x".repeat(20001) }]))).toBe("TOO_LONG");
+    expect(failure("# A\n" + "x".repeat(20001), "md")).toBe("TOO_LONG");
+  });
+
+  it.each([
+    ["````md\n```\n# Kod\n```\n````"],
+    ["~~~\n```\n# Kod\n~~~"],
+    ["```\n# Kod\n```js\n# Kod\n```"],
+  ])("keeps headings inside a code block: %j", (code) => {
+    const { memories } = run(`# Jeden\n${code}\n# Dwa\ntekst`, "md");
+    expect(memories.map((m) => m.title)).toEqual(["Jeden", "Dwa"]);
+    expect(memories[0]?.content).toBe(code);
+  });
+
   it("reads JSON with relations and remaps identifiers", () => {
     const { memories, edges } = run(
       JSON.stringify({
@@ -152,6 +172,36 @@ describe("search and simulation", () => {
     expect(similarity(a, b).score).toBe(similarity(b, a).score);
   });
 
+  it("finds the same strongest pairs as comparing every pair", () => {
+    const items = demoMemories("pl");
+    const all = items
+      .flatMap((a, i) => items.slice(i + 1).map((b) => ({ a, b, score: similarity(a, b).score })))
+      .filter((p) => p.score > 0)
+      .sort((p, q) => q.score - p.score);
+    const expected = all.map((p) => [p.a.id, p.b.id]);
+    expect(expected.length).toBeGreaterThan(3);
+    expect(strongestPairs(items, () => false, Infinity)).toEqual(expected);
+    const [first] = expected;
+    expect(strongestPairs(items, (a, b) => a === first?.[0] && b === first[1], 3)).toEqual(
+      expected.slice(1, 4),
+    );
+  });
+
+  it("stays responsive with 200 memories of 20,000 characters", () => {
+    const base = demoMemories("pl")[0];
+    if (!base) throw new Error("demo");
+    const items = Array.from({ length: 200 }, (_, i) => ({
+      ...base,
+      id: String(i),
+      content: Array.from({ length: 2500 }, (_, k) => `w${String(k + i).padStart(6, "0")}`).join(" "),
+    }));
+    const start = performance.now();
+    expect(strongestPairs(items, () => false, 3)).toHaveLength(3);
+    const elapsed = performance.now() - start;
+    console.log(`200 x 20,000 characters: ${elapsed.toFixed(0)} ms`);
+    expect(elapsed).toBeLessThan(5000);
+  });
+
   it("works on a detached copy", () => {
     const source = { ...demoView("pl"), mode: "read" as const };
     const copy = simulationView(source);
@@ -214,4 +264,12 @@ describe("read view", () => {
       code: "UNAVAILABLE",
     });
   });
+});
+
+it("notices when a displayed memory is no longer readable", () => {
+  const { memories } = demoView("pl");
+  const documentIds = memories.map((m) => m.id);
+  expect(stillReadable({ documentIds: [...documentIds, "new"] }, memories)).toBe(true);
+  expect(stillReadable({ documentIds: documentIds.slice(1) }, memories)).toBe(false);
+  expect(() => stillReadable({ status: "GOTOWY" }, memories)).toThrow(GhostReadError);
 });

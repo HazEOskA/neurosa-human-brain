@@ -48,12 +48,37 @@ type Get = (path: string) => Promise<unknown>;
 type Field =
   | ("brainId" | "documents" | "schema" | "total" | "projectId" | "resolvedDocumentId")
   | ("documentId" | "title" | "content" | "tags" | "path" | "sourceType" | "revision")
-  | ("updatedAt" | "links" | "archived" | "deletedAt");
+  | ("updatedAt" | "links" | "archived" | "deletedAt" | "documentIds");
 const record = (value: unknown): Partial<Record<Field, unknown>> => {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new GhostReadError("offline", "BAD_RESPONSE");
   return value;
 };
+
+async function listActive(get: Get) {
+  const list = record(await get("documents")).documents;
+  if (!Array.isArray(list)) throw new GhostReadError("offline", "BAD_RESPONSE");
+  return list
+    .map(record)
+    .filter((d) => d.archived !== true && d.deletedAt === null && typeof d.documentId === "string");
+}
+
+/**
+ * Checks the same access as the snapshot. `brain/status` alone would still answer after the
+ * project grant or `memory:read` is withdrawn. The ids show what may still be displayed.
+ */
+export async function probeBrainMemory(get: Get, projectId: string | null = null) {
+  if (projectId !== null) await get(`projects/${encodeURIComponent(projectId)}/state`);
+  return { documentIds: (await listActive(get)).map((d) => d.documentId as string) };
+}
+
+/** Whether every displayed memory is still in the answer of `probeBrainMemory`. */
+export function stillReadable(probe: unknown, memories: readonly GhostMemory[]): boolean {
+  const ids = record(probe).documentIds;
+  if (!Array.isArray(ids)) throw new GhostReadError("offline", "BAD_RESPONSE");
+  const readable = new Set<unknown>(ids);
+  return memories.every((m) => readable.has(m.id));
+}
 
 /** Reserved name. A credential that may read it is not limited to the user's own project. */
 const PROBE_PROJECT = "ghost-isolation-probe";
@@ -74,13 +99,10 @@ export async function readBrainMemory(
   if (projectId !== null) await get(`projects/${encodeURIComponent(projectId)}/state`);
 
   const status = record(await get("brain/status"));
-  const list = record(await get("documents")).documents;
-  if (typeof status.brainId !== "string" || !Array.isArray(list))
-    throw new GhostReadError("offline", "BAD_RESPONSE");
-  const active = list
-    .map(record)
-    .filter((d) => d.archived !== true && d.deletedAt === null && typeof d.documentId === "string")
-    .sort((a, b) => text(b.updatedAt).localeCompare(text(a.updatedAt)));
+  if (typeof status.brainId !== "string") throw new GhostReadError("offline", "BAD_RESPONSE");
+  const active = (await listActive(get)).sort((a, b) =>
+    text(b.updatedAt).localeCompare(text(a.updatedAt)),
+  );
 
   const queue = active.slice(0, MAX_NODES).map((d) => d.documentId as string);
   const documents = new Array<GhostReadDocument>(queue.length);

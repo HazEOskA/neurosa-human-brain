@@ -94,6 +94,25 @@ def _document(get: Get, document_id: str) -> dict[str, Any]:
     }
 
 
+def _active(get: Get) -> list[dict[str, Any]]:
+    listed = get("documents").get("documents")
+    if not isinstance(listed, list):
+        raise ReadFailure("offline", "BAD_RESPONSE")
+    return [
+        doc
+        for doc in listed
+        if not doc.get("archived")
+        and doc.get("deletedAt") is None
+        and isinstance(doc.get("documentId"), str)
+    ]
+
+
+def read_probe(get: Get, project_id: str) -> dict[str, Any]:
+    """Check the same access as the snapshot and return what may still be displayed."""
+    get(_state_path(project_id))
+    return {"documentIds": [doc["documentId"] for doc in _active(get)]}
+
+
 def read_snapshot(get: Get, project_id: str) -> dict[str, Any]:
     """Read one project. Fails closed when the token is not limited to granted projects."""
     try:
@@ -106,16 +125,9 @@ def read_snapshot(get: Get, project_id: str) -> dict[str, Any]:
     get(_state_path(project_id))
 
     brain_id = get("brain/status").get("brainId")
-    listed = get("documents").get("documents")
-    if not isinstance(brain_id, str) or not isinstance(listed, list):
+    if not isinstance(brain_id, str):
         raise ReadFailure("offline", "BAD_RESPONSE")
-    active = [
-        doc
-        for doc in listed
-        if not doc.get("archived")
-        and doc.get("deletedAt") is None
-        and isinstance(doc.get("documentId"), str)
-    ]
+    active = _active(get)
     active.sort(key=lambda doc: str(doc.get("updatedAt") or ""), reverse=True)
     ids = [doc["documentId"] for doc in active[:MAX_DOCUMENTS]]
     with ThreadPoolExecutor(max_workers=6) as pool:
@@ -156,7 +168,7 @@ class GhostBackend:
 
         @routes.get("/probe")
         def probe() -> dict[str, Any]:
-            return attempt(lambda get, project: {"ok": bool(get(_state_path(project)))})
+            return attempt(read_probe)
 
         return routes
 

@@ -1,11 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { BrainApiServer, type BrainApiCredential } from "@neurosa/brain-api";
 import { compileSource } from "@neurosa/compiler";
-import { GhostReadError, readBrainMemory, readFailure, snapshotView } from "@neurosa/ghost-ui";
+import {
+  GhostReadError,
+  probeBrainMemory,
+  readBrainMemory,
+  readFailure,
+  snapshotView,
+} from "@neurosa/ghost-ui";
 import { NeurosaRuntime } from "@neurosa/neural-runtime";
 import { SqliteRuntimeRepository } from "@neurosa/storage";
 import { SharedKnowledge } from "@neurosa/workspace/knowledge";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { stillReadable } from "../../packages/neurosa-ghost-ui/src/read";
 import { STRINGS } from "../../packages/neurosa-ghost-ui/src/strings";
 
 const reader = (agentId: string, projectId?: string): BrainApiCredential => ({
@@ -46,15 +53,16 @@ afterEach(async () => {
   runtime.close();
 });
 
+const get = (credential: BrainApiCredential) => async (path: string) => {
+  methods.push("GET");
+  const response = await fetch(base + path, {
+    headers: { authorization: "Bearer " + credential.token },
+  });
+  if (!response.ok) throw readFailure(response.status);
+  return response.json() as Promise<unknown>;
+};
 const read = (credential: BrainApiCredential, projectId: string | null = null) =>
-  readBrainMemory(async (path) => {
-    methods.push("GET");
-    const response = await fetch(base + path, {
-      headers: { authorization: "Bearer " + credential.token },
-    });
-    if (!response.ok) throw readFailure(response.status);
-    return response.json();
-  }, projectId);
+  readBrainMemory(get(credential), projectId);
 
 test("reads only the granted project and writes nothing", async () => {
   const documents = db.listDocuments();
@@ -84,4 +92,29 @@ test.each([
   const error = await read(credential, project).catch((e: unknown) => e);
   expect(error).toBeInstanceOf(GhostReadError);
   expect(error).toMatchObject({ state: "blocked", code });
+});
+
+test("the probe notices withdrawn access while brain:read still works", async () => {
+  const before = await read(a, "A");
+  expect((await probeBrainMemory(get(a), "A")).documentIds).toHaveLength(2);
+  const restart = async (changed: Partial<BrainApiCredential>) => {
+    await api.close();
+    api = new BrainApiServer(runtime, db, { credentials: [{ ...a, ...changed }] });
+    base = (await api.start({ host: "127.0.0.1", port: 0 })).url + "/api/v1/";
+    await get(a)("brain/status");
+  };
+  const denied = { state: "blocked", code: "HTTP_403" };
+
+  await restart({ projectAccess: [] });
+  await expect(probeBrainMemory(get(a), "A")).rejects.toMatchObject(denied);
+  await expect(probeBrainMemory(get(a))).rejects.toMatchObject(denied);
+
+  await restart({ projectAccess: [{ projectId: "B", read: true, write: false }] });
+  await expect(probeBrainMemory(get(a), "A")).rejects.toMatchObject(denied);
+  const { memories } = snapshotView(before, STRINGS.pl);
+  expect(stillReadable(await probeBrainMemory(get(a)), memories)).toBe(false);
+
+  await restart({ scopes: ["brain:read"] });
+  await expect(probeBrainMemory(get(a), "A")).rejects.toMatchObject(denied);
+  await expect(probeBrainMemory(get(a))).rejects.toMatchObject(denied);
 });

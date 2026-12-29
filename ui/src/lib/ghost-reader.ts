@@ -1,4 +1,10 @@
-import { GhostReadError, readBrainMemory, readFailure, type GhostReader } from "@neurosa/ghost-ui";
+import {
+  GhostReadError,
+  probeBrainMemory,
+  readBrainMemory,
+  readFailure,
+  type GhostReader,
+} from "@neurosa/ghost-ui";
 
 async function request(url: string, init: RequestInit): Promise<Response> {
   try {
@@ -31,7 +37,7 @@ export function bridgeReader(): GhostReader {
     const failure = readFailure(response.status);
     throw typeof code === "string" ? new GhostReadError(failure.state, code) : failure;
   };
-  return { snapshot: () => call("ghost"), probe: () => call("state") };
+  return { snapshot: () => call("ghost"), probe: () => call("ghost/probe") };
 }
 
 /** Docker / hosting: Brain API pod tym samym adresem. Token żyje tylko w stanie karty. */
@@ -45,5 +51,5 @@ export function brainApiReader(token: string): GhostReader {
     if (!response.ok) throw readFailure(response.status);
     return json(response);
   };
-  return { snapshot: () => readBrainMemory(get), probe: () => get("brain/status") };
+  return { snapshot: () => readBrainMemory(get), probe: () => probeBrainMemory(get) };
 }

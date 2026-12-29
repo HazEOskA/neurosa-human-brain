@@ -180,6 +180,7 @@ const pl = {
     "# Przykład importu Markdown\nSyntetyczna notatka o pamięci i pochodzeniu.\n\n## Druga notatka\nGraf 3D umożliwia odczyt kontekstu.",
   errors: {
     TOO_BIG: "Plik przekracza limit 1 MB.",
+    TOO_LONG: "Jedno ze wspomnień ma ponad 20 000 znaków. Podziel je. Niczego nie zaimportowano.",
     EMPTY: "Wprowadź treść do importu.",
     BAD_JSON: "Niepoprawny JSON. Sprawdź składnię.",
     BAD_SHAPE: "Oczekiwano tablicy lub obiektu z polem memories.",
@@ -368,6 +369,7 @@ const en: Strings = {
     "# Markdown import example\nA synthetic note about memory and provenance.\n\n## Second note\nThe 3D graph lets you read the context.",
   errors: {
     TOO_BIG: "The file exceeds the 1 MB limit.",
+    TOO_LONG: "One memory is longer than 20,000 characters. Split it. Nothing was imported.",
     EMPTY: "Enter content to import.",
     BAD_JSON: "Invalid JSON. Check the syntax.",
     BAD_SHAPE: "Expected an array or an object with a memories field.",

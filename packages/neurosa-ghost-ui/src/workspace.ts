@@ -1,6 +1,6 @@
 import { demoView, failedView, loadingView, simulationView } from "./adapters";
 import { mountGhostLab } from "./lab";
-import { GhostReadError, snapshotView } from "./read";
+import { GhostReadError, snapshotView, stillReadable } from "./read";
 import { STRINGS, type Lang } from "./strings";
 import { WORKSPACE_CSS } from "./styles";
 import type { GhostMode, GhostView } from "./types";
@@ -9,7 +9,7 @@ import type { GhostMode, GhostView } from "./types";
 export interface GhostReader {
   /** Returns a `neurosa.ghost-read.v1` snapshot, or rejects with GhostReadError. */
   snapshot(): Promise<unknown>;
-  /** Cheap check that the same access still works. */
+  /** Cheap check of the same access. Returns the result of `probeBrainMemory`. */
   probe(): Promise<unknown>;
 }
 
@@ -146,9 +146,14 @@ export function mountGhostWorkspace(
   const timer = setInterval(() => {
     if (document.hidden || read.state !== "ready") return;
     const id = request;
-    reader.probe().catch((error: unknown) => {
-      if (alive && id === request) apply(failedView(asReadError(error)));
-    });
+    reader
+      .probe()
+      .then((probe) => {
+        if (alive && id === request && !stillReadable(probe, read.memories)) void refresh();
+      })
+      .catch((error: unknown) => {
+        if (alive && id === request) apply(failedView(asReadError(error)));
+      });
   }, probeMs);
 
   renderBar();

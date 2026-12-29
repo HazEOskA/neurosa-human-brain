@@ -49,3 +49,15 @@ Liczone są piksele z różnicą kanału większą niż 2/255. Próg testu: 0,02
 
 Test wyrównuje położenie do pełnego piksela i pomija ostatni, ułamkowy wiersz. Reszta różnic to
 wygładzanie krawędzi. Paski trybów i języka oraz baner są dodane poza obszarem oryginału.
+
+## Uzupełnienie po przeglądzie PR
+
+Pliki `.log` i zrzuty dotyczą commita podanego na górze. Po przeglądzie poprawiono cztery rzeczy
+i powtórzono testy:
+
+| Uwaga                                                   | Poprawka                                  | Dowód                                                                                        |
+| ------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Po odebraniu dostępu dane zostawały na ekranie          | Sonda sprawdza projekt i listę dokumentów | Test przeglądarkowy pada na starym kodzie, przechodzi na nowym; test na prawdziwym Brain API |
+| Import obcinał treść ponad 20 000 znaków bez informacji | Import jest odrzucany z komunikatem       | `tests/ui/ghost-lab.test.ts`                                                                 |
+| Nagłówki w blokach kodu tworzyły wspomnienia            | Blok zamyka tylko pasujący znacznik       | `tests/ui/ghost-lab.test.ts`                                                                 |
+| Propozycje relacji zamrażały stronę                     | Indeks wspólnych słów                     | Test 200 wspomnień po 20 000 znaków                                                          |
