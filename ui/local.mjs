@@ -113,6 +113,7 @@ else await seedDemo(dir, manifest, tsImport);
 keepStarting();
 const token = runtime?.operatorToken ?? secret(),
   second = secret(),
+  taskToken = secret(),
   projectId = personal ? "personal" : "demo-a";
 const origin = "http://127.0.0.1:" + port;
 const registry = runtime?.registry ?? join(dir, "agents");
@@ -133,7 +134,11 @@ await writeFile(
       "memory:write",
       "human:stop",
       "human:resume",
+      "human:facts",
+      "human:approve",
     ]),
+    {agentId:"task-worker-local", token:taskToken, scopes:["action:task"],
+      projectAccess:[{projectId,read:false,write:true}]},
     ...(!personal ? [account("control", second, "demo-b", [...read, "memory:write"])] : []),
   ]),
   { flag: "wx", mode: 0o600 },
@@ -255,6 +260,16 @@ async function bridge(req, res, next) {
       return send(200, await state());
     }
     if (!paired()) return send(401);
+    const projectPath = "projects/" + encodeURIComponent(projectId) + "/";
+    if (req.url === "/bridge/fact-review") return send(200, await api(projectPath + "fact-review", b));
+    if (["/bridge/fact-decisions","/bridge/action-approvals","/bridge/action-task","/bridge/fact-trace"].includes(req.url)) {
+      if (b.confirm !== true) return send(400);
+      const {confirm, ...command} = b;
+      if (req.url === "/bridge/fact-trace")
+        return send(200, await api("brain/recall", {...command,projectId,includeCore:true}));
+      if (req.url === "/bridge/action-task") return send(200, await api(projectPath + "action-task",command,secret(),taskToken));
+      return send(200, await api(projectPath + req.url.slice("/bridge/".length),command));
+    }
     if (req.url.startsWith("/bridge/memory/")) return send(200, await memory(req.url.slice("/bridge/memory/".length), b));
     if (req.url.startsWith("/bridge/agents/"))
       return send(200, await handle(req.url.slice("/bridge/agents/".length), b));

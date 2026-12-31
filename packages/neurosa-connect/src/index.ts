@@ -1,6 +1,8 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import {
   scopes,
+  actionPayload,
+  type FactAction,
   type RecallOptions,
   type AgentSession,
   type MemoryWrite,
@@ -20,6 +22,7 @@ const contextSchema = z.object({
   ledgerValid: z.boolean(),
   text: z.string(),
   ledgerHead: z.string(),
+  traceId: z.string().optional(),
   references: z.array(z.unknown()),
   truncated: z.boolean(),
 });
@@ -131,6 +134,60 @@ export class NeurosaConnect {
   resumeProject(projectId: string, epoch: number, reason: string, idempotencyKey: string) {
     return this.control(projectId, "resume", { reason, epoch }, idempotencyKey);
   }
+  /** Dispatch exactly once per approval. A lost response or a failed delivery requires reconciliation. */
+  async dispatchApprovedAction<T>(
+    projectId: string,
+    authorizationId: string,
+    action: FactAction,
+    deliver: (
+      action: Readonly<FactAction>,
+      receipt: { releaseEventId: string; authorizationId: string },
+    ) => Promise<T>,
+  ): Promise<T> {
+    if (action.scope === "TASK_CREATION") throw new Error("Użyj createApprovedTask");
+    const payload = Object.freeze({ ...action });
+    const receipt = z
+      .object({
+        brainId: z.literal(this.options.brainId),
+        projectId: z.literal(projectId),
+        actionId: z.literal(payload.actionId),
+        authorizationId: z.literal(authorizationId),
+        releaseEventId: z.string().min(1),
+        payloadHash: z.literal(createHash("sha256").update(actionPayload(payload)).digest("hex")),
+        expiresAt: z.number().int(),
+        consumedAt: z.number().int(),
+      })
+      .parse(
+        await this.request(
+          "projects/" + encodeURIComponent(projectKey.parse(projectId)) + "/action-release",
+          "POST",
+          { authorizationId, action: payload },
+        ),
+      );
+    if (receipt.consumedAt >= receipt.expiresAt || Date.now() >= receipt.expiresAt)
+      throw new Error("Zgoda wygasła");
+    return deliver(payload, receipt);
+  }
+  async createApprovedTask(projectId: string, authorizationId: string, action: FactAction) {
+    if (action.scope !== "TASK_CREATION") throw new Error("Wymagany zakres TASK_CREATION");
+    return z
+      .object({
+        brainId: z.literal(this.options.brainId),
+        projectId: z.literal(projectId),
+        actionId: z.literal(action.actionId),
+        authorizationId: z.literal(authorizationId),
+        releaseEventId: z.string().min(1),
+        taskDocumentId: z.string().min(1),
+        taskRevision: z.number().int().positive(),
+      })
+      .parse(
+        await this.request(
+          "projects/" + encodeURIComponent(projectKey.parse(projectId)) + "/action-task",
+          "POST",
+          { authorizationId, action },
+        ),
+      );
+  }
   async status(): Promise<void> {
     const result = z
       .object({ brainId: z.string(), ledgerValid: z.boolean() })
@@ -143,6 +200,7 @@ export class NeurosaConnect {
     maxChars = 12000,
     options?: RecallOptions,
     legacyProjectId?: string,
+    traceFactId?: string,
   ): Promise<BrainContext> {
     if (
       options &&
@@ -152,6 +210,7 @@ export class NeurosaConnect {
     const context = contextSchema.parse(
       await this.request("brain/recall", "POST", {
         ...options,
+        ...(traceFactId === undefined ? {} : { traceFactId }),
         ...(!options && legacyProjectId !== undefined ? { legacyProjectId } : {}),
         query,
         includeCore: true,

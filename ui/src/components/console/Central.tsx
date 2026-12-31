@@ -1,3 +1,4 @@
+import { FactLifecycle } from "./FactLifecycle";
 import { Agents } from "./Agents";
 import { useEffect, useState } from "react";
 import { useNeurosa } from "@/lib/neurosa-store";
@@ -128,6 +129,7 @@ export function Central() {
       <p className="text-muted-foreground">
         {personal ? "Trwała pamięć SQLite współdzielona przez podłączonych agentów. Import i eksport historii: strona główna. Odczyt HISTORY zachowuje źródła i korekty; pusty CURRENT oznacza brak zatwierdzonych faktów." : "Baza testowa do końca procesu. Pamięć przeglądarki poniżej działa osobno."}
       </p>
+      {state && <FactLifecycle request={central} halted={state.halted || local.halted} />}
       {state && <Agents request={central} />}
       {state && (
         <details className="min-w-0">

@@ -123,3 +123,5 @@ export interface RecallOptions {
   sourceRevision?: { documentId: string; revision: number };
   limit?: number;
 }
+
+export * from "./fact-action";
