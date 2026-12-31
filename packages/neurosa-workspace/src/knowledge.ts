@@ -1,6 +1,8 @@
 import { requireRunning } from "./stop";
 export { safety, Halted, SafetyUnavailable, requireRunning } from "./stop";
 import { scopes, type RecallOptions } from "@neurosa/document-domain";
+export { reviewFacts, traceRecall } from "./fact-review";
+export { FactActions } from "./fact-actions";
 import { FactLifecycle } from "./lifecycle";
 import { createHash } from "node:crypto";
 import {

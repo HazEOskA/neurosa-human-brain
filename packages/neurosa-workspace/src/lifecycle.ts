@@ -275,6 +275,14 @@ export class FactLifecycle {
       });
     });
   }
+  excludeFactSubject(factId: string, scope: Scope, c: Change) {
+    return this.run((rows) => {
+      const fact = this.fact(rows, factId);
+      if (!fact || fact.revision !== c.expectedRevision)
+        throw new KnowledgeConflict("Lifecycle revision conflict");
+      return this.excludeSubject(fact.subjectId, scope, { ...c, expectedRevision: 0 });
+    });
+  }
   getSubjectRestrictions(value: string) {
     return this.run((rows) => {
       const id = resolveSubject(rows, value);

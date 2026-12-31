@@ -50,6 +50,7 @@ export const CONNECT_TOOL_SCHEMAS = {
   }),
   neurosa_recall: z.object({
     ...fields,
+    traceFactId: nonempty.max(200).optional(),
     projectId: nonempty.optional(),
     query: nonempty,
     maxChars: z.number().int().min(512).max(64000).default(12000),
@@ -109,7 +110,13 @@ export async function executeConnectTool(
     case "neurosa_recall": {
       const value = CONNECT_TOOL_SCHEMAS.neurosa_recall.parse(args);
       if (value.projectId && !value.mode) throw new Error("Missing recall mode");
-      return client.recall(value.query, value.maxChars, policy(value));
+      return client.recall(
+        value.query,
+        value.maxChars,
+        policy(value),
+        undefined,
+        value.traceFactId,
+      );
     }
     case "neurosa_remember": {
       const value = CONNECT_TOOL_SCHEMAS.neurosa_remember.parse(args);

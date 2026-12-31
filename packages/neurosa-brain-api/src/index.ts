@@ -24,6 +24,9 @@ import {
 } from "@neurosa/runtime-domain";
 import { normalizeDocumentPath, NativeBrainWorkspace } from "@neurosa/workspace";
 import {
+  FactActions,
+  reviewFacts,
+  traceRecall,
   safety,
   Halted,
   SafetyUnavailable,
@@ -32,6 +35,14 @@ import {
   SharedKnowledge,
 } from "@neurosa/workspace/knowledge";
 import { z } from "zod";
+import {
+  approveAction,
+  releaseAction,
+  decideFact,
+  dispatchGrants,
+  factDecision,
+  reviewQuery,
+} from "./fact-requests";
 
 const sourceRevisionSchema = z
   .object({
@@ -94,6 +105,9 @@ export const BRAIN_API_SCOPES = [
   "events:read",
   "human:stop",
   "human:resume",
+  "human:facts",
+  "human:approve",
+  ...Object.values(dispatchGrants),
   "admin",
 ] as const;
 
@@ -528,6 +542,98 @@ export class BrainApiServer {
       const op = route[2];
       if (!projectIdSchema.safeParse(projectId).success) this.denyProject();
       const brainId = this.runtime.getProgram().brainId;
+      if (
+        request.method === "POST" &&
+        [
+          "fact-review",
+          "fact-decisions",
+          "action-approvals",
+          "action-release",
+          "action-task",
+        ].includes(op)
+      ) {
+        const input = async <T>(schema: z.ZodType<T>) => {
+          const parsed = schema.safeParse(await this.readJson(request));
+          if (!parsed.success) throw new ApiProblem(400, "INVALID", "Nieprawidłowe dane operacji");
+          return parsed.data;
+        };
+        const operator = (scope: BrainApiScope) => {
+          if (
+            !auth.scopes.has(scope) ||
+            auth.projectAccess === "legacy-all" ||
+            !auth.projectAccess.some((g) => g.projectId === projectId && g.write)
+          )
+            this.denyProject();
+        };
+        if (op === "fact-review") {
+          this.requireProject(auth, projectId, "read");
+          this.requireScope(auth, "brain:read");
+          operator("human:facts");
+          const query = await input(reviewQuery);
+          json(
+            response,
+            200,
+            reviewFacts(this.repository, this.knowledge, brainId, projectId, query),
+            correlationId,
+          );
+        } else if (op === "fact-decisions") {
+          operator("human:facts");
+          const command = await input(factDecision);
+          const result = this.repository.atomic(() => {
+            if (command.operation === "register") {
+              if (this.knowledge.owners().get(command.documentId) !== projectId) this.denyProject();
+              const doc = this.repository.loadDocument(command.documentId);
+              if (
+                !doc ||
+                doc.archived ||
+                doc.deletedAt !== null ||
+                doc.revision !== command.documentRevision
+              )
+                throw new KnowledgeConflict("Źródło jest już nieaktualne");
+            }
+            return decideFact(this.knowledge, projectId, auth.agentId, command);
+          });
+          json(response, 200, result, correlationId);
+        } else {
+          const actions = new FactActions(this.repository, brainId, projectId, this.now);
+          if (op === "action-approvals") {
+            operator("human:approve");
+            const command = await input(approveAction);
+            json(
+              response,
+              200,
+              actions.approve(command.action, command.principalId, auth.agentId, command.reason),
+              correlationId,
+            );
+          } else {
+            const command = await input(releaseAction);
+            operator(dispatchGrants[command.action.scope]);
+            if ((op === "action-task") !== (command.action.scope === "TASK_CREATION"))
+              throw new ApiProblem(400, "INVALID", "Niewłaściwa operacja dla zakresu akcji");
+            const result = this.repository.atomic(() => {
+              const receipt = actions.release(
+                command.action,
+                command.authorizationId,
+                auth.agentId,
+              );
+              if (op !== "action-task") return receipt;
+              const { document } = this.knowledge.write(auth.agentId, {
+                projectId,
+                kind: "event",
+                title: "Zadanie · " + command.action.target,
+                content: command.action.content,
+              });
+              return {
+                ...receipt,
+                taskDocumentId: document.documentId,
+                taskRevision: document.revision,
+              };
+            });
+            json(response, 200, result, correlationId);
+          }
+        }
+        return;
+      }
       if (request.method === "GET" && op === "state") {
         this.requireProject(auth, projectId, "read");
         json(response, 200, safety(this.repository, brainId, projectId), correlationId);
@@ -941,11 +1047,18 @@ export class BrainApiServer {
         limit?: unknown;
         maxChars?: unknown;
         includeCore?: unknown;
+        traceFactId?: unknown;
         sourceRevision?: unknown;
       };
       if (["mode", "scope", "subjectId", "projectId"].some((k) => query(request).has(k)))
         throw new ApiProblem(400, "NIEPRAWIDŁOWE_DANE", "Parametry recall wymagane w JSON");
       const options = readMode(body);
+      const traceFactId =
+        body.traceFactId === undefined
+          ? undefined
+          : z.string().trim().min(1).max(200).safeParse(body.traceFactId);
+      if (traceFactId && (!options || !traceFactId.success))
+        throw new ApiProblem(400, "INVALID", "Ślad wymaga jawnego trybu i identyfikatora faktu");
       if (options) {
         this.requireProject(auth, options.projectId, "read");
         const search = asString(body.query, "query") as string;
@@ -954,12 +1067,21 @@ export class BrainApiServer {
         if (options.sourceRevision && !core)
           throw new ApiProblem(400, "NIEPRAWIDŁOWE_DANE", "Historyczny recall wymaga includeCore");
         const maxChars = asNumber(body.maxChars, "maxChars", 12000, 512, 64000, true);
-        json(
-          response,
-          200,
-          { query: search, ...this.knowledge.recall(search, options, core, maxChars) },
-          correlationId,
-        );
+        if (traceFactId) this.requireProject(auth, options.projectId, "write");
+        const result = traceFactId?.success
+          ? traceRecall(
+              this.repository,
+              this.knowledge,
+              this.runtime.getProgram().brainId,
+              auth.agentId,
+              search,
+              options,
+              core,
+              maxChars,
+              traceFactId.data,
+            )
+          : this.knowledge.recall(search, options, core, maxChars);
+        json(response, 200, { query: search, ...result }, correlationId);
         return;
       }
       const hint = (body as { legacyProjectId?: unknown }).legacyProjectId;
