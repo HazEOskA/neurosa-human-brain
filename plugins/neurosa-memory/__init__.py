@@ -111,6 +111,14 @@ class BrainApi:
         include_core: bool = True,
         max_chars: int = RECALL_MAX_CHARS,
     ) -> dict[str, Any]:
+        if "NEUROSA_ACTION_SCOPE" in os.environ:
+            try:
+                from .fact_context import actionable
+
+                return actionable(query, self.token, limit=limit, include_core=include_core,
+                                  max_chars=max_chars)
+            except Exception:
+                raise BrainApiError(503, "BLOCKED", "Fact context unavailable") from None
         return self._request(
             "POST",
             "/brain/recall",
@@ -432,6 +440,8 @@ class NeurosaMemoryProvider(MemoryProvider):
                     },
                 )
             if tool_name == "neurosa_document":
+                if "NEUROSA_ACTION_SCOPE" in os.environ:
+                    return self._result(False, "BLOCKED", "Use scoped recall for planning.")
                 document_id = str(args.get("document_id") or "").strip()
                 if not document_id:
                     return self._result(False, "INVALID", "document_id is required.")
